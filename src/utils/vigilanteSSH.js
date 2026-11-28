@@ -24,7 +24,9 @@ const crypto = require('crypto');
 
 const ejecutar = promisify(execFile);
 
-const { alertar } = require('./alertas');
+// alertas.js exporta la función como `enviar`, no `alertar`.
+// Se renombra aquí para que el resto del archivo lea natural.
+const { enviar: alertar } = require('./alertas');
 
 // ============================================
 // CONFIGURACIÓN (.env)
