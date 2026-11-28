@@ -9,6 +9,7 @@ dotenv.config();
 
 const AuditoriaPOA = require('../models/AuditoriaPOA');
 const User = require('../models/User');
+const { getMongoUri } = require('../config/mongoUri');
 
 // ============================================
 // 🔥 DATA DE POAs
@@ -44,7 +45,7 @@ async function seedPOA() {
 
   try {
     console.log('🔌 Conectando a MongoDB...');
-    await mongoose.connect(process.env.MONGODB_URI || 'mongodb://localhost:27017/senado_bolivia');
+    await mongoose.connect(getMongoUri());
     console.log('✅ Conectado a MongoDB\n');
 
     // Buscar un usuario admin para asignar como creador

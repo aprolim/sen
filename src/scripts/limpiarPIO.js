@@ -8,6 +8,7 @@ const readline = require('readline');
 dotenv.config();
 
 const DocumentoLegislativo = require('../models/DocumentoLegislativo');
+const { getMongoUri } = require('../config/mongoUri');
 
 const askQuestion = (q) => {
   return new Promise((resolve) => {
@@ -25,7 +26,7 @@ async function limpiar() {
   console.log('═'.repeat(60) + '\n');
 
   try {
-    await mongoose.connect(process.env.MONGODB_URI || 'mongodb://localhost:27017/senado_bolivia');
+    await mongoose.connect(getMongoUri());
     console.log('✅ Conectado a MongoDB\n');
 
     const total = await DocumentoLegislativo.countDocuments({ tipo: 'peticion-informe-oral' });

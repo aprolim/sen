@@ -5,6 +5,7 @@ const dotenv = require('dotenv');
 dotenv.config();
 
 const User = require('../models/User');
+const { getMongoUri } = require('../config/mongoUri');
 
 async function resetPassword() {
   const [, , email, newPassword] = process.argv;
@@ -19,7 +20,7 @@ async function resetPassword() {
     process.exit(1);
   }
 
-  await mongoose.connect(process.env.MONGODB_URI || 'mongodb://localhost:27017/senado_bolivia');
+  await mongoose.connect(getMongoUri());
   console.log('✅ MongoDB conectado');
 
   const user = await User.findOne({ email: email.toLowerCase() }).select('+password');

@@ -7,6 +7,7 @@ dotenv.config();
 
 const DocumentoLegislativo = require('../models/DocumentoLegislativo');
 const User = require('../models/User');
+const { getMongoUri } = require('../config/mongoUri');
 
 const DATA_DIR = path.join(__dirname, '..', '..', 'data');
 const PDFS_FINAL_DIR = path.join(__dirname, '..', '..', 'uploads', 'documents');
@@ -70,7 +71,7 @@ function buscarYAsociarPDF(nro) {
 async function importar() {
   console.log('\n🚀 IMPORTANDO PROYECTOS DE LEY EN TRATAMIENTO\n');
   try {
-    await mongoose.connect(process.env.MONGODB_URI || 'mongodb://localhost:27017/senado_bolivia');
+    await mongoose.connect(getMongoUri());
     const archivosCSV = fs.readdirSync(DATA_DIR).filter(f => f.toLowerCase().startsWith('plt') && f.toLowerCase().endsWith('.csv'));
     if (archivosCSV.length === 0) { console.error('❌ No hay CSV que empiecen con "plt"'); process.exit(1); }
 

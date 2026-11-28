@@ -9,6 +9,7 @@ dotenv.config();
 const AuditoriaCategoria = require('../models/AuditoriaCategoria');
 const AuditoriaDocumento = require('../models/AuditoriaDocumento');
 const User = require('../models/User');
+const { getMongoUri } = require('../config/mongoUri');
 
 // ============================================
 // CATEGORÍAS POR MÓDULO
@@ -138,7 +139,7 @@ async function seedAuditoria() {
 
   try {
     console.log('🔌 Conectando a MongoDB...');
-    await mongoose.connect(process.env.MONGODB_URI || 'mongodb://localhost:27017/senado_bolivia');
+    await mongoose.connect(getMongoUri());
     console.log('✅ Conectado a MongoDB\n');
 
     // Buscar admin

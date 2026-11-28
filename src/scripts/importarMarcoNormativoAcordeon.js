@@ -8,6 +8,7 @@ dotenv.config();
 
 const DocumentoLegislativo = require('../models/DocumentoLegislativo');
 const User = require('../models/User');
+const { getMongoUri } = require('../config/mongoUri');
 
 const PDFS_RAW_DIR = "/var/www/sen/uploads/documents/publicado en la web/MARCO NORMATIVO"; 
 const PDFS_FINAL_DIR = path.join(__dirname, '..', '..', 'uploads', 'documents');
@@ -60,7 +61,7 @@ async function run() {
   console.log('═'.repeat(60) + '\n');
 
   try {
-    await mongoose.connect(process.env.MONGODB_URI || 'mongodb://localhost:27017/senado_bolivia');
+    await mongoose.connect(getMongoUri());
     const admin = await User.findOne({ role: 'SUPER_ADMIN' }) || await User.findOne({ role: 'ADMIN' });
     if (!admin) { console.error('❌ No hay usuario admin.'); process.exit(1); }
 

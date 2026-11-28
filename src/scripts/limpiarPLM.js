@@ -4,11 +4,12 @@ const dotenv = require('dotenv');
 dotenv.config();
 
 const DocumentoLegislativo = require('../models/DocumentoLegislativo');
+const { getMongoUri } = require('../config/mongoUri');
 
 async function limpiar() {
   console.log('\n🧹 DESACTIVANDO PROYECTOS CON MODIFICACIONES (P.L.M.) - PDFs SEGUROS\n');
   try {
-    await mongoose.connect(process.env.MONGODB_URI || 'mongodb://localhost:27017/senado_bolivia');
+    await mongoose.connect(getMongoUri());
     
     const result = await DocumentoLegislativo.updateMany(
       { tipo: 'proyecto-ley-modificaciones' },

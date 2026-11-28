@@ -11,6 +11,7 @@ const dotenv = require('dotenv');
 const fs = require('fs');
 const path = require('path');
 const readline = require('readline');
+const { getMongoUri } = require('../config/mongoUri');
 
 dotenv.config();
 
@@ -47,7 +48,7 @@ async function main() {
   console.log('\n' + '═'.repeat(80));
   console.log('🧹 LIMPIEZA DE DOCUMENTOS LEGISLATIVOS');
   console.log('═'.repeat(80) + '\n');
-  console.log(`   DB:          ${process.env.MONGODB_URI || 'mongodb://localhost:27017/senado_bolivia'}`);
+  console.log(`   DB:          ${getMongoUri()}`);
   console.log(`   Colección:   ${COLLECTION_NAME}`);
   console.log(`   Borrar PDFs: ${deletePdfs ? 'SÍ (uploads/documents/ con prefijo legislativo-)' : 'NO'}`);
   console.log('');
@@ -65,7 +66,7 @@ async function main() {
 
   try {
     console.log('\n🔌 Conectando a MongoDB...');
-    await mongoose.connect(process.env.MONGODB_URI || 'mongodb://localhost:27017/senado_bolivia');
+    await mongoose.connect(getMongoUri());
     console.log('✅ Conectado\n');
 
     const db = mongoose.connection.db;

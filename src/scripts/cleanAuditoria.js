@@ -12,6 +12,7 @@ dotenv.config();
 const AuditoriaCategoria = require('../models/AuditoriaCategoria');
 const AuditoriaDocumento = require('../models/AuditoriaDocumento');
 const AuditoriaPOA = require('../models/AuditoriaPOA');
+const { getMongoUri } = require('../config/mongoUri');
 
 const UPLOADS_DIR = path.join(__dirname, '..', '..', 'uploads', 'documents');
 
@@ -22,7 +23,7 @@ async function cleanAuditoria() {
 
   try {
     console.log('🔌 Conectando a MongoDB...');
-    await mongoose.connect(process.env.MONGODB_URI || 'mongodb://localhost:27017/senado_bolivia');
+    await mongoose.connect(getMongoUri());
     console.log('✅ Conectado\n');
 
     // ============================================

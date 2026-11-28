@@ -3,11 +3,12 @@ const dotenv = require('dotenv');
 dotenv.config();
 
 const DocumentoLegislativo = require('../models/DocumentoLegislativo');
+const { getMongoUri } = require('../config/mongoUri');
 
 async function limpiar() {
   console.log('\n🧹 DESACTIVANDO MINUTAS (M.C.) - PDFs SEGUROS\n');
   try {
-    await mongoose.connect(process.env.MONGODB_URI || 'mongodb://localhost:27017/senado_bolivia');
+    await mongoose.connect(getMongoUri());
     
     // En lugar de borrar, los marcamos como inactivos para que el importador los sobrescriba
     const result = await DocumentoLegislativo.updateMany(

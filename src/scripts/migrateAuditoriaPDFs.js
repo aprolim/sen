@@ -12,6 +12,7 @@ const path = require('path');
 dotenv.config();
 
 const AuditoriaDocumento = require('../models/AuditoriaDocumento');
+const { getMongoUri } = require('../config/mongoUri');
 
 // ============================================
 // CONFIGURACIÓN
@@ -139,7 +140,7 @@ async function migrateAuditoriaPDFs() {
 
   try {
     console.log('🔌 Conectando a MongoDB...');
-    await mongoose.connect(process.env.MONGODB_URI || 'mongodb://localhost:27017/senado_bolivia');
+    await mongoose.connect(getMongoUri());
     console.log('✅ Conectado\n');
 
     if (!fs.existsSync(UPLOADS_DIR)) {

@@ -4,6 +4,7 @@
 
 const mongoose = require('mongoose');
 const dotenv = require('dotenv');
+const { getMongoUri } = require('../config/mongoUri');
 
 dotenv.config();
 
@@ -195,7 +196,7 @@ async function seedComisiones() {
 
   try {
     console.log('🔌 Conectando a MongoDB...');
-    await mongoose.connect(process.env.MONGODB_URI || 'mongodb://localhost:27017/senado_bolivia');
+    await mongoose.connect(getMongoUri());
     console.log('✅ Conectado a MongoDB\n');
 
     const Comision = require('../models/Comision');

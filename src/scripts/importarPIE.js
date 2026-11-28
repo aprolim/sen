@@ -9,6 +9,7 @@ dotenv.config();
 const DocumentoLegislativo = require('../models/DocumentoLegislativo');
 const User = require('../models/User');
 const TipoDestinatario = require('../models/TipoDestinatario');
+const { getMongoUri } = require('../config/mongoUri');
 
 const DATA_DIR = path.join(__dirname, '..', '..', 'data');
 const PDFS_FINAL_DIR = path.join(__dirname, '..', '..', 'uploads', 'documents');
@@ -151,7 +152,7 @@ async function importar() {
   console.log('═'.repeat(70) + '\n');
 
   try {
-    await mongoose.connect(process.env.MONGODB_URI || 'mongodb://localhost:27017/senado_bolivia');
+    await mongoose.connect(getMongoUri());
     console.log('✅ Conectado a MongoDB\n');
 
     const archivosCSV = fs.readdirSync(DATA_DIR).filter(f => 

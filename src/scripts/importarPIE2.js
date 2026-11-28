@@ -15,6 +15,7 @@ dotenv.config();
 const DocumentoLegislativo = require('../models/DocumentoLegislativo');
 const User = require('../models/User');
 const TipoDestinatario = require('../models/TipoDestinatario');
+const { getMongoUri } = require('../config/mongoUri');
 
 // ============================================
 // 🔑 CONFIGURACIÓN DE RUTAS
@@ -299,7 +300,7 @@ async function importar() {
       process.exit(1);
     }
 
-    await mongoose.connect(process.env.MONGODB_URI || 'mongodb://localhost:27017/senado_bolivia');
+    await mongoose.connect(getMongoUri());
     console.log('✅ Conectado a MongoDB\n');
 
     if (!fs.existsSync(PDFS_RAW_DIR)) {

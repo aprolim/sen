@@ -4,6 +4,7 @@ const mongoose = require('mongoose');
 const dotenv = require('dotenv');
 const Content = require('../models/Content');
 const User = require('../models/User');
+const { getMongoUri } = require('../config/mongoUri');
 
 dotenv.config();
 
@@ -242,7 +243,7 @@ async function seedContent() {
   
   try {
     console.log('\n🔌 Conectando a MongoDB...');
-    await mongoose.connect(process.env.MONGODB_URI || 'mongodb://localhost:27017/senado_bolivia');
+    await mongoose.connect(getMongoUri());
     console.log('✅ Conectado a MongoDB');
     
     console.log('\n👤 Buscando usuario administrador...');

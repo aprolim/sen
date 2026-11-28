@@ -5,6 +5,7 @@
 const mongoose = require('mongoose');
 const dotenv = require('dotenv');
 const Senador = require('../models/Senador');
+const { getMongoUri } = require('../config/mongoUri');
 
 dotenv.config();
 
@@ -944,7 +945,7 @@ async function seedSenadores() {
 
   try {
     console.log('🔌 Conectando a MongoDB...');
-    await mongoose.connect(process.env.MONGODB_URI || 'mongodb://localhost:27017/senado_bolivia');
+    await mongoose.connect(getMongoUri());
     console.log('✅ Conectado a MongoDB\n');
 
     const existingCount = await Senador.countDocuments();

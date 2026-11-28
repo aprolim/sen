@@ -12,6 +12,7 @@ dotenv.config();
 const DirectivaCamaral = require('../models/DirectivaCamaral');
 const Senador = require('../models/Senador');
 const User = require('../models/User');
+const { getMongoUri } = require('../config/mongoUri');
 
 async function seedDirectiva() {
   console.log('\n' + '═'.repeat(70));
@@ -19,7 +20,7 @@ async function seedDirectiva() {
   console.log('═'.repeat(70) + '\n');
 
   try {
-    await mongoose.connect(process.env.MONGODB_URI || 'mongodb://localhost:27017/senado_bolivia');
+    await mongoose.connect(getMongoUri());
     console.log('✅ Conectado a MongoDB\n');
 
     // 1. Verificar si ya existe

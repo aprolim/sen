@@ -12,6 +12,7 @@ dotenv.config();
 // ============================================
 const Senador = require('../models/Senador');
 const Comision = require('../models/Comision');
+const { getMongoUri } = require('../config/mongoUri');
 
 // ============================================
 // FUNCIÓN PARA GENERAR SLUG
@@ -433,7 +434,7 @@ async function seedAll() {
 
   try {
     console.log('🔌 Conectando a MongoDB...');
-    await mongoose.connect(process.env.MONGODB_URI || 'mongodb://localhost:27017/senado_bolivia');
+    await mongoose.connect(getMongoUri());
     console.log('✅ Conectado a MongoDB\n');
 
     const force = process.argv.includes('--force');
