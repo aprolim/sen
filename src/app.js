@@ -11,6 +11,8 @@ const rateLimit = require('express-rate-limit');
 const mongoSanitize = require('express-mongo-sanitize');
 const xss = require('xss-clean');
 const hpp = require('hpp');
+const { activityMonitor, getResumenActividad } = require('./middleware/activityMonitor');
+const { guardia } = require('./middleware/guardia');
 
 // Cargar variables de entorno
 dotenv.config();
@@ -165,6 +167,20 @@ app.use(morgan('combined', {
 }));
 
 // ============================================
+// MONITOR DE ACTIVIDAD
+// Registra marcas de tiempo (sin IPs ni rutas) para exponerlas
+// de forma discreta en /api/health.
+// ============================================
+app.use(activityMonitor);
+
+// ============================================
+// GUARDIA DE SEGURIDAD
+// Detecta ráfagas de fallos de autenticación y errores 500, y envía
+// alertas por WhatsApp/Telegram. No bloquea: solo avisa.
+// ============================================
+app.use('/api', guardia);
+
+// ============================================
 // 🔥 BODY PARSERS - LÍMITE 350 MB
 // ============================================
 app.use(express.json({
@@ -308,6 +324,7 @@ const catalogosRoutes = require('./routes/catalogos.routes');
 const tiposDestinatarioRoutes = require('./routes/tiposDestinatario.routes'); // 🔥 NUEVO
 const marcoNormativoRoutes = require('./routes/marcoNormativo.routes'); // 🔥 NUEVO
 const plenoCamaralRoutes = require('./routes/plenoCamaral.routes'); // 🔥 NUEVO
+const sistemaRoutes = require('./routes/sistema.routes'); // 🔥 diagnóstico del servidor
 
 // Rate limiting específico
 app.use('/api/auth/login', authLimiter);
@@ -334,16 +351,55 @@ app.use('/api/tipos-destinatario', tiposDestinatarioRoutes); // 🔥 NUEVO
 app.use('/api/marco-normativo', marcoNormativoRoutes); // 🔥 NUEVO
 app.use('/api/pleno-camaral', plenoCamaralRoutes); // 🔥 NUEVO
 
+// Diagnóstico del sistema (solo SUPER_ADMIN): SSH, actividad, memoria
+app.use('/api/sistema', sistemaRoutes);
+
 // ============================================
 // RUTAS DEL SISTEMA
 // ============================================
+/**
+ * GET /api/health
+ *
+ * Diagnóstico público. Muestra el estado del servicio y la actividad
+ * reciente con nombres neutros, sin exponer IPs ni rutas sensibles.
+ *
+ * Para el detalle completo (rutas, orígenes, IPs sospechosas) usar
+ * GET /api/sistema/actividad y /api/sistema/seguridad con token SUPER_ADMIN.
+ */
 app.get('/api/health', (req, res) => {
+  const actividad = getResumenActividad();
+
+  // Estado de la conexión a MongoDB (sin bloquear la respuesta)
+  let mongo = { conectado: false, estado: 'desconocido', latenciaMs: null };
+
+  try {
+    const mongoose = require('mongoose');
+    const st = mongoose.connection.readyState;
+    const mapa = {
+      0: 'desconectado',
+      1: 'conectado',
+      2: 'conectando',
+      3: 'desconectando'
+    };
+
+    mongo.conectado = st === 1;
+    mongo.estado = mapa[st] || 'desconocido';
+
+    // Latencia aproximada del último ping conocido (si está disponible)
+    if (mongoose.connection.host) {
+      mongo.host = mongoose.connection.host;
+      mongo.database = mongoose.connection.name;
+    }
+  } catch (e) {
+    mongo.estado = 'error';
+    mongo.detalle = e.message;
+  }
+
   res.json({
     success: true,
-    status: 'operational',
-    timestamp: new Date().toISOString(),
-    version: '1.0.0',
-    maxFileSize: '350 MB'
+    maxFileSize: '350 MB',
+    ...actividad,
+    database: mongo
   });
 });
 
@@ -522,7 +578,24 @@ const startServer = async () => {
       console.log('   • /api/tipos-destinatario        🔥 NUEVO');
       console.log('   • /api/marco-normativo           🔥 NUEVO');
       console.log('   • /api/pleno-camaral             🔥 NUEVO');
+      console.log('   • /api/sistema                   🔐 solo SUPER_ADMIN');
       console.log('═'.repeat(60) + '\n');
+
+      // ============================================
+      // VIGILANTE SSH
+      // Revisa /var/log/auth.log cada N minutos y avisa por
+      // Telegram/WhatsApp: intentos fallidos y accesos exitosos.
+      // ============================================
+      if (process.env.SSH_VIGILANCIA_ACTIVA !== 'false') {
+        try {
+          const vigilanteSSH = require('./utils/vigilanteSSH');
+          vigilanteSSH.iniciar();
+        } catch (e) {
+          console.warn('⚠️  No se pudo iniciar el vigilante SSH:', e.message);
+        }
+      } else {
+        console.log('ℹ️  Vigilante SSH desactivado (SSH_VIGILANCIA_ACTIVA=false)');
+      }
     });
 
   } catch (error) {
