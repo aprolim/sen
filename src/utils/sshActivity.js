@@ -148,4 +148,64 @@ const resumenSSH = async () => {
   };
 };
 
-module.exports = { ultimaConexionSSH, analizarAuthLog, resumenSSH };
+/**
+ * Última conexión SSH en formato ISO, para /api/health.
+ *
+ * Devuelve SOLO la fecha (sin usuario ni IP) para que sea seguro exponerla
+ * en un endpoint público. Si no hay sesiones o no se puede leer el wtmp,
+ * devuelve null.
+ *
+ * @returns {Promise<string|null>}
+ */
+const ultimaConexionSSHIso = async () => {
+  try {
+    // `last -i -F` imprime fecha completa y hora con formato:
+    //   usuario  pts/0  1.2.3.4  Thu Nov 28 14:32:05 2026
+    const salida = await conTimeout('last', ['-n', '10', '-i', '-F']);
+
+    const lineas = salida
+      .split('\n')
+      .map((l) => l.trim())
+      .filter((l) => l && !l.startsWith('reboot') && !l.startsWith('wtmp') && !l.startsWith('btmp'));
+
+    if (lineas.length === 0) return null;
+
+    // Se toma la primera (la más reciente).
+    const linea = lineas[0];
+
+    // Extraer "Thu Nov 28 14:32:05 2026" de la línea
+    const m = linea.match(
+      /(Mon|Tue|Wed|Thu|Fri|Sat|Sun)\s+([A-Z][a-z]{2})\s+(\d{1,2})\s+(\d{2}:\d{2}:\d{2})\s+(\d{4})/
+    );
+
+    if (!m) return null;
+
+    const meses = {
+      Jan: 0, Feb: 1, Mar: 2, Apr: 3, May: 4, Jun: 5,
+      Jul: 6, Aug: 7, Sep: 8, Oct: 9, Nov: 10, Dec: 11
+    };
+
+    const [, , mesTxt, dia, horaTxt, anio] = m;
+    const [hh, mm, ss] = horaTxt.split(':').map(Number);
+
+    const fecha = new Date(
+      Number(anio),
+      meses[mesTxt] ?? 0,
+      Number(dia),
+      hh, mm, ss
+    );
+
+    if (isNaN(fecha.getTime())) return null;
+
+    return fecha.toISOString();
+  } catch {
+    return null;
+  }
+};
+
+module.exports = {
+  ultimaConexionSSH,
+  ultimaConexionSSHIso,
+  analizarAuthLog,
+  resumenSSH
+};

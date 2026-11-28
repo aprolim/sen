@@ -357,6 +357,35 @@ app.use('/api/sistema', sistemaRoutes);
 // ============================================
 // RUTAS DEL SISTEMA
 // ============================================
+// CACHÉ DE LA ÚLTIMA CONEXIÓN SSH
+//
+// `last` tarda ~50ms y no conviene ejecutarlo en cada petición a /health.
+// Se refresca como máximo una vez por minuto.
+// ============================================
+let cacheSSH = { valor: null, actualizado: 0 };
+const CACHE_SSH_MS = 60 * 1000;
+
+const puedeVerSSH = () => true; // el dato es público pero solo la fecha
+
+const getUltimaSSHCacheado = async () => {
+  const ahora = Date.now();
+
+  if (ahora - cacheSSH.actualizado < CACHE_SSH_MS) {
+    return cacheSSH.valor;
+  }
+
+  try {
+    const { ultimaConexionSSHIso } = require('./utils/sshActivity');
+    const valor = await ultimaConexionSSHIso();
+    cacheSSH = { valor, actualizado: ahora };
+    return valor;
+  } catch {
+    cacheSSH = { valor: null, actualizado: ahora };
+    return null;
+  }
+};
+
+// ============================================
 /**
  * GET /api/health
  *
@@ -366,7 +395,7 @@ app.use('/api/sistema', sistemaRoutes);
  * Para el detalle completo (rutas, orígenes, IPs sospechosas) usar
  * GET /api/sistema/actividad y /api/sistema/seguridad con token SUPER_ADMIN.
  */
-app.get('/api/health', (req, res) => {
+app.get('/api/health', async (req, res) => {
   const actividad = getResumenActividad();
 
   // Estado de la conexión a MongoDB (sin bloquear la respuesta)
@@ -395,10 +424,15 @@ app.get('/api/health', (req, res) => {
     mongo.detalle = e.message;
   }
 
+  // Última conexión SSH (solo la fecha; nunca usuario ni IP)
+  const lastSSH = await getUltimaSSHCacheado();
+
   res.json({
     success: true,
     maxFileSize: '350 MB',
     ...actividad,
+    // Última conexión SSH (solo fecha; sin usuario ni IP)
+    lastSSH,
     database: mongo
   });
 });
