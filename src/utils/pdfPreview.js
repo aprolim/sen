@@ -95,28 +95,61 @@ const generarPreview = async (rutaPdf, rutaSalida) => {
   await fs.mkdir(path.dirname(rutaSalida), { recursive: true });
 
   // ============================================
-  // TRABAJAR EN /tmp
+  // RESTRICCIONES DE GHOSTSCRIPT 10.x — VERIFICADAS EN PRODUCCIÓN
   //
-  // Ghostscript 10.x no puede leer ni escribir en /var/www: devuelve
-  // "Error: /undefinedfilename ... Last OS error: Permission denied"
-  // aunque el archivo sea legible y -dNOSAFER esté activo. Es una
-  // restricción interna de su sandbox.
+  // Problema: gs devuelve "Error: /undefinedfilename ...
+  // Last OS error: Permission denied" en dos casos:
   //
-  // Solución: copiar el PDF a /tmp, convertir allí y mover el PNG
-  // resultante a su destino definitivo. Verificado en producción.
+  //   1. Al leer archivos de /var/www (aunque sean legibles)
+  //   2. Al leer archivos en /tmp cuyo DUEÑO no es el usuario que
+  //      ejecuta gs. Confirmado: mismo PDF, chown root:root → funciona,
+  //      dueño "desarrollo" → falla.
+  //
+  // Solución: copiar el PDF a /tmp y cambiar el dueño al usuario
+  // efectivo del proceso antes de llamar a gs. El chown requiere
+  // privilegios (root), por eso se intenta y se ignora si falla.
+  //
+  // Si el chown no está permitido, se intenta igualmente: en setups
+  // donde PM2 y gs corren con el mismo usuario, no es necesario.
   // ============================================
   const os = require('os');
   const TMP_DIR = os.tmpdir(); // /tmp en Linux
+
+  // Usuario/grupo efectivo del proceso (normalmente root en producción)
+  const uid = typeof process.getuid === 'function' ? process.getuid() : null;
+  const gid = typeof process.getgid === 'function' ? process.getgid() : null;
 
   const id = `${Date.now()}-${Math.round(Math.random() * 1e9)}`;
   const pdfTemporal = path.join(TMP_DIR, `preview-in-${id}.pdf`);
   const pngTemporal = path.join(TMP_DIR, `preview-out-${id}.png`);
 
   try {
-    // 1. Copiar el PDF a /tmp (mismo contenido, ruta accesible para gs)
+    // 1. Copiar el PDF a /tmp
     await fs.copyFile(rutaPdf, pdfTemporal);
 
-    // 2. Convertir en /tmp
+    // 2. Igualar el dueño con el usuario que ejecuta gs.
+    //    Sin esto, gs 10.x rechaza el archivo cuando lo creó otro usuario.
+    if (uid !== null) {
+      try {
+        await fs.chown(pdfTemporal, uid, gid);
+      } catch (e) {
+        // Sin privilegios no se puede; puede funcionar igual si gs corre
+        // con el mismo usuario que Node.
+        if (e.code !== 'EPERM' && e.code !== 'EACCES') {
+          throw e;
+        }
+      }
+    }
+
+    // Carpeta temporal para el PNG, escribible por gs
+    const dirPng = path.dirname(pngTemporal);
+    if (uid !== null) {
+      try {
+        await fs.chmod(dirPng, 0o1777);
+      } catch { /* ya suele ser 1777 */ }
+    }
+
+    // 3. Convertir
     await ejecutar(
       'gs',
       [
@@ -135,13 +168,13 @@ const generarPreview = async (rutaPdf, rutaSalida) => {
       { timeout: GS_TIMEOUT_MS, maxBuffer: 10 * 1024 * 1024 }
     );
 
-    // 3. Verificar que se generó
+    // 4. Verificar que se generó
     const stats = await fs.stat(pngTemporal).catch(() => null);
     if (!stats || stats.size === 0) {
       return { ok: false, motivo: 'ghostscript generó un archivo vacío' };
     }
 
-    // 4. Optimizar con sharp (opcional) y mover al destino final
+    // 5. Optimizar con sharp (opcional) y mover al destino final
     let ancho = null;
     let alto = null;
 
