@@ -1,0 +1,62 @@
+[
+  {
+    "fecha": "2026-10-14",
+    "titulo": "Sesión Camaral 195ª",
+    "numeroSesion": 195,
+    "hora": "16:00",
+    "tipo": "ordinaria",
+    "modalidad": "Salón de Sesiones",
+    "pdfUrl": "/sesiones/Sesión Camaral 195ª.pdf",
+    "youtubeUrl": "https://www.youtube.com/embed/rmUZwEqxci4"
+  },
+  {
+    "fecha": "2026-10-15",
+    "titulo": "Sesión Camaral 196ª",
+    "numeroSesion": 196,
+    "hora": "10:30",
+    "tipo": "ordinaria",
+    "modalidad": "Salón de Sesiones",
+    "pdfUrl": "/sesiones/Sesión Camaral 196ª.pdf",
+    "youtubeUrl": "https://www.youtube.com/embed/ReWQpaerzBM"
+  },
+  {
+    "fecha": "2026-10-21",
+    "titulo": "Sesión Camaral 200ª",
+    "numeroSesion": 200,
+    "hora": "10:00",
+    "tipo": "ordinaria",
+    "modalidad": "Salón de Sesiones",
+    "pdfUrl": "/sesiones/Sesión Camaral 200ª.pdf",
+    "youtubeUrl": "https://www.youtube.com/embed/uphj06Fc97U"
+  },
+  {
+    "fecha": "2026-10-22",
+    "titulo": "Sesión Camaral 201ª",
+    "numeroSesion": 201,
+    "hora": "09:30",
+    "tipo": "ordinaria",
+    "modalidad": "Salón de Sesiones",
+    "pdfUrl": "/sesiones/Sesión Camaral 201ª.pdf",
+    "youtubeUrl": "https://www.youtube.com/embed/3X5obP1_Lr8"
+  },
+  {
+    "fecha": "2026-10-29",
+    "titulo": "Sesión Camaral 203ª",
+    "numeroSesion": 203,
+    "hora": "10:30",
+    "tipo": "ordinaria",
+    "modalidad": "Salón de Sesiones",
+    "pdfUrl": "/sesiones/Sesión Camaral 203ª.pdf",
+    "youtubeUrl": "https://www.youtube.com/embed/O-4ePZSd6Mk"
+  },
+  {
+    "fecha": "2026-11-06",
+    "titulo": "Sesión Camaral 1ª",
+    "numeroSesion": 1,
+    "hora": "15:00",
+    "tipo": "ordinaria",
+    "modalidad": "Salón de Sesiones",
+    "pdfUrl": "/sesiones/Sesión Camaral 01ª.pdf",
+    "youtubeUrl": "https://www.youtube.com/embed/X9N6cO45mRw"
+  }
+]

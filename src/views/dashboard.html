@@ -1,0 +1,921 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex, nofollow">
+<title>Métricas · Senado de Bolivia</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; }
+
+  :root {
+    --rojo: #611717;
+    --rojo-claro: #8f1522;
+    --dorado: #e3d194;
+    --gris: #f4f4f5;
+    --gris-borde: #e4e4e7;
+    --texto: #18181b;
+    --texto-suave: #71717a;
+    --verde: #16a34a;
+    --amarillo: #ca8a04;
+    --rojo-error: #dc2626;
+  }
+
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background: var(--gris);
+    color: var(--texto);
+    line-height: 1.5;
+  }
+
+  header {
+    background: var(--rojo);
+    color: #fff;
+    padding: 20px 24px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 16px;
+  }
+
+  header h1 {
+    margin: 0;
+    font-size: 20px;
+    font-weight: 700;
+  }
+
+  header .sub {
+    font-size: 12px;
+    opacity: .75;
+    margin-top: 2px;
+  }
+
+  .estado {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    background: rgba(255,255,255,.15);
+    padding: 6px 14px;
+    border-radius: 999px;
+    font-size: 13px;
+    font-weight: 600;
+  }
+
+  .punto {
+    width: 9px; height: 9px;
+    border-radius: 50%;
+    background: #4ade80;
+    box-shadow: 0 0 0 0 rgba(74,222,128,.7);
+    animation: pulso 2s infinite;
+  }
+
+  .punto.malo { background: #f87171; animation: none; }
+
+  @keyframes pulso {
+    0%   { box-shadow: 0 0 0 0 rgba(74,222,128,.7); }
+    70%  { box-shadow: 0 0 0 8px rgba(74,222,128,0); }
+    100% { box-shadow: 0 0 0 0 rgba(74,222,128,0); }
+  }
+
+  main { padding: 24px; max-width: 1400px; margin: 0 auto; }
+
+  .controles {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+    margin-bottom: 20px;
+  }
+
+  .rangos { display: flex; gap: 6px; flex-wrap: wrap; }
+
+  .rangos button {
+    padding: 7px 16px;
+    border: 1px solid var(--gris-borde);
+    background: #fff;
+    border-radius: 8px;
+    cursor: pointer;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--texto-suave);
+    transition: all .15s;
+  }
+
+  .rangos button:hover { border-color: var(--rojo); color: var(--rojo); }
+
+  .rangos button.activo {
+    background: var(--rojo);
+    border-color: var(--rojo);
+    color: #fff;
+  }
+
+  .refresco {
+    margin-left: auto;
+    font-size: 12px;
+    color: var(--texto-suave);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .refresco input { cursor: pointer; }
+
+  /* ---------- Tarjetas ---------- */
+  .tarjetas {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 14px;
+    margin-bottom: 20px;
+  }
+
+  .tarjeta {
+    background: #fff;
+    border-radius: 12px;
+    padding: 18px 20px;
+    border: 1px solid var(--gris-borde);
+    position: relative;
+    overflow: hidden;
+  }
+
+  .tarjeta::before {
+    content: '';
+    position: absolute;
+    left: 0; top: 0; bottom: 0;
+    width: 4px;
+    background: var(--rojo);
+  }
+
+  .tarjeta.verde::before  { background: var(--verde); }
+  .tarjeta.amarillo::before { background: var(--amarillo); }
+  .tarjeta.ele::before    { background: var(--rojo-error); }
+
+  .tarjeta .titulo {
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: .06em;
+    color: var(--texto-suave);
+    font-weight: 700;
+    margin-bottom: 6px;
+  }
+
+  .tarjeta .valor {
+    font-size: 30px;
+    font-weight: 800;
+    line-height: 1.1;
+    color: var(--rojo);
+  }
+
+  .tarjeta .valor.suave { font-size: 22px; }
+  .tarjeta .detalle {
+    font-size: 12px;
+    color: var(--texto-suave);
+    margin-top: 4px;
+  }
+
+  /* ---------- Gráficos ---------- */
+  .grid-graficos {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(380px, 1fr));
+    gap: 16px;
+    margin-bottom: 16px;
+  }
+
+  .panel {
+    background: #fff;
+    border-radius: 12px;
+    border: 1px solid var(--gris-borde);
+    padding: 18px 20px;
+    min-height: 280px;
+  }
+
+  .panel.ancho { grid-column: 1 / -1; }
+
+  .panel h2 {
+    margin: 0 0 4px;
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--texto);
+  }
+
+  .panel .nota {
+    font-size: 11px;
+    color: var(--texto-suave);
+    margin-bottom: 14px;
+  }
+
+  .lienzo { position: relative; height: 220px; }
+  .lienzo.alto { height: 300px; }
+
+  .cargando, .vacio {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    height: 220px;
+    color: var(--texto-suave);
+    font-size: 13px;
+    text-align: center;
+    padding: 0 20px;
+  }
+
+  .error {
+    background: #fef2f2;
+    border: 1px solid #fecaca;
+    color: #991b1b;
+    border-radius: 10px;
+    padding: 14px 18px;
+    font-size: 13px;
+    margin-bottom: 16px;
+  }
+
+  .error.oculto { display: none; }
+
+  footer {
+    text-align: center;
+    padding: 24px;
+    font-size: 11px;
+    color: var(--texto-suave);
+  }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+  }
+
+  th, td {
+    text-align: left;
+    padding: 8px 10px;
+    border-bottom: 1px solid var(--gris-borde);
+  }
+
+  th {
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: .05em;
+    color: var(--texto-suave);
+    font-weight: 700;
+  }
+
+  td.num { text-align: right; font-variant-numeric: tabular-nums; }
+
+  .barra {
+    height: 6px;
+    background: var(--gris);
+    border-radius: 3px;
+    overflow: hidden;
+    margin-top: 4px;
+  }
+
+  .barra span {
+    display: block;
+    height: 100%;
+    background: var(--rojo);
+    border-radius: 3px;
+  }
+
+  @media (max-width: 640px) {
+    main { padding: 16px; }
+    .grid-graficos { grid-template-columns: 1fr; }
+    .tarjeta .valor { font-size: 24px; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div>
+    <h1>Métricas del API</h1>
+    <div class="sub">Senado de Bolivia · datos cada 5 minutos</div>
+  </div>
+  <div class="estado">
+    <span class="punto" id="punto"></span>
+    <span id="textoEstado">Conectando…</span>
+  </div>
+</header>
+
+<main>
+  <div class="error oculto" id="error"></div>
+
+  <div class="controles">
+    <div class="rangos" id="rangos">
+      <button data-rango="6h">6 horas</button>
+      <button data-rango="12h">12 horas</button>
+      <button data-rango="24h" class="activo">24 horas</button>
+      <button data-rango="7d">7 días</button>
+      <button data-rango="30d">30 días</button>
+      <button data-rango="90d">90 días</button>
+    </div>
+    <label class="refresco">
+      <input type="checkbox" id="auto" checked>
+      Auto-actualizar (60 s)
+    </label>
+  </div>
+
+  <!-- ---------- TARJETAS ---------- -->
+  <div class="tarjetas">
+    <div class="tarjeta">
+      <div class="titulo">Peticiones</div>
+      <div class="valor" id="kpiPeticiones">—</div>
+      <div class="detalle" id="kpiPeriodo">en el periodo</div>
+    </div>
+    <div class="tarjeta verde">
+      <div class="titulo">Disponibilidad</div>
+      <div class="valor" id="kpiDisponibilidad">—</div>
+      <div class="detalle" id="kpiVentanas">ventanas registradas</div>
+    </div>
+    <div class="tarjeta amarillo">
+      <div class="titulo">Errores 4xx</div>
+      <div class="valor" id="kpi4xx">—</div>
+      <div class="detalle" id="kpi4xxPct">peticiones inválidas</div>
+    </div>
+    <div class="tarjeta ele">
+      <div class="titulo">Errores 5xx</div>
+      <div class="valor" id="kpi5xx">—</div>
+      <div class="detalle" id="kpi5xxPct">fallos del servidor</div>
+    </div>
+    <div class="tarjeta">
+      <div class="titulo">Latencia media</div>
+      <div class="valor suave" id="kpiLatencia">—</div>
+      <div class="detalle">tiempo de respuesta</div>
+    </div>
+    <div class="tarjeta">
+      <div class="titulo">Memoria</div>
+      <div class="valor suave" id="kpiMemoria">—</div>
+      <div class="detalle">RAM del proceso</div>
+    </div>
+  </div>
+
+  <!-- ---------- GRÁFICOS ---------- -->
+  <div class="grid-graficos">
+
+    <div class="panel ancho">
+      <h2>Peticiones en el tiempo</h2>
+      <div class="nota">Volumen de tráfico recibido por el API</div>
+      <div class="lienzo alto"><canvas id="gSerie"></canvas></div>
+      <div class="cargando" id="cSerie">Cargando…</div>
+    </div>
+
+    <div class="panel">
+      <h2>Consumo por IP</h2>
+      <div class="nota">IPs parcialmente ocultas para proteger a los usuarios</div>
+      <div class="lienzo"><canvas id="gIPs"></canvas></div>
+      <div class="cargando" id="cIPs">Cargando…</div>
+    </div>
+
+    <div class="panel">
+      <h2>Consumo por origen</h2>
+      <div class="nota">Dominios desde donde se consulta el API</div>
+      <div class="lienzo"><canvas id="gDominios"></canvas></div>
+      <div class="cargando" id="cDominios">Cargando…</div>
+    </div>
+
+    <div class="panel">
+      <h2>Tipo de cliente</h2>
+      <div class="nota">Navegadores, bots y scripts</div>
+      <div class="lienzo"><canvas id="gTipos"></canvas></div>
+      <div class="cargando" id="cTipos">Cargando…</div>
+    </div>
+
+    <div class="panel">
+      <h2>Actividad por hora</h2>
+      <div class="nota">A qué hora se concentra el tráfico</div>
+      <div class="lienzo"><canvas id="gHoras"></canvas></div>
+      <div class="cargando" id="cHoras">Cargando…</div>
+    </div>
+
+    <div class="panel ancho">
+      <h2>Errores en el tiempo</h2>
+      <div class="nota">4xx = peticiones inválidas · 5xx = fallos del servidor</div>
+      <div class="lienzo"><canvas id="gErrores"></canvas></div>
+      <div class="cargando" id="cErrores">Cargando…</div>
+    </div>
+
+    <div class="panel ancho">
+      <h2>Detalle por IP</h2>
+      <div class="nota">Valores enmascarados: el último octeto se oculta</div>
+      <table id="tablaIPs">
+        <thead>
+          <tr>
+            <th>IP</th>
+            <th class="num">Peticiones</th>
+            <th class="num">%</th>
+          </tr>
+        </thead>
+        <tbody><tr><td colspan="3" class="cargando">Cargando…</td></tr></tbody>
+      </table>
+    </div>
+
+  </div>
+</main>
+
+<footer>
+  Datos actualizados cada 5 minutos · Última carga: <span id="ultimaCarga">—</span>
+</footer>
+
+<!-- Chart.js desde CDN. Si no carga, el dashboard muestra igual las tarjetas y la tabla. -->
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+
+<script>
+(function () {
+  'use strict';
+
+  // ============================================
+  // CONFIGURACIÓN
+  // ============================================
+  var BASE = '/api/publico';
+  var ROJO = '#611717';
+  var ROJO_CLARO = '#8f1522';
+  var AMARILLO = '#ca8a04';
+  var VERDE = '#16a34a';
+  var AZUL = '#2563eb';
+  var GRIS = '#71717a';
+
+  var rangoActual = '24h';
+  var intervalo = null;
+  var graficos = {};
+
+  // ============================================
+  // HELPERS
+  // ============================================
+  function $(id) { return document.getElementById(id); }
+
+  function nf(n) {
+    if (n === null || n === undefined) return '—';
+    return Number(n).toLocaleString('es-BO');
+  }
+
+  function mostrarError(msg) {
+    var el = $('error');
+    el.textContent = msg;
+    el.classList.remove('oculto');
+  }
+
+  function ocultarError() {
+    $('error').classList.add('oculto');
+  }
+
+  function marcarCarga(idLienzo, idCargando, cargando, vacio) {
+    var lienzo = $(idLienzo);
+    var cargandoEl = $(idCargando);
+
+    if (!lienzo) return;
+
+    if (vacio) {
+      lienzo.style.display = 'none';
+      if (cargandoEl) {
+        cargandoEl.textContent = 'Sin datos todavía. Se llenará en unos minutos.';
+        cargandoEl.className = 'vacio';
+        cargandoEl.style.display = 'flex';
+      }
+      return;
+    }
+
+    lienzo.style.display = 'block';
+    if (cargandoEl) {
+      cargandoEl.textContent = 'Cargando…';
+      cargandoEl.className = 'cargando';
+      cargandoEl.style.display = cargando ? 'flex' : 'none';
+    }
+  }
+
+  function pintar(id, config) {
+    var el = $(id);
+    if (!el || typeof Chart === 'undefined') return;
+
+    if (graficos[id]) {
+      graficos[id].destroy();
+    }
+
+    graficos[id] = new Chart(el, config);
+  }
+
+  function estadoPunto(bueno, texto) {
+    var p = $('punto');
+    var t = $('textoEstado');
+
+    if (bueno) {
+      p.classList.remove('malo');
+      t.textContent = texto;
+    } else {
+      p.classList.add('malo');
+      t.textContent = texto;
+    }
+  }
+
+  // ============================================
+  // CARGA DE DATOS
+  // ============================================
+  function cargar() {
+    ocultarError();
+
+    var p1 = fetch(BASE + '/metricas?rango=' + rangoActual).then(function (r) { return r.json(); });
+    var p2 = fetch(BASE + '/consumo?rango=' + rangoActual).then(function (r) { return r.json(); });
+    var p3 = fetch(BASE + '/estado').then(function (r) { return r.json(); });
+
+    Promise.all([p1, p2, p3])
+      .then(function (res) {
+        var metricas = res[0];
+        var consumo = res[1];
+        var estado = res[2];
+
+        pintarEstado(estado);
+        pintarTarjetas(metricas);
+        pintarSerie(metricas);
+        pintarErrores(metricas);
+        pintarIPs(consumo);
+        pintarDominios(consumo);
+        pintarTipos(consumo);
+        pintarHoras(consumo);
+        pintarTablaIPs(consumo);
+
+        $('ultimaCarga').textContent = new Date().toLocaleString('es-BO');
+      })
+      .catch(function (err) {
+        mostrarError('No se pudieron cargar las métricas: ' + err.message);
+        estadoPunto(false, 'Sin conexión');
+      })
+      .then(function () {
+        ['cSerie', 'cIPs', 'cDominios', 'cTipos', 'cHoras', 'cErrores'].forEach(function (id) {
+          var el = $(id);
+          if (el) el.style.display = 'none';
+        });
+      });
+  }
+
+  // ============================================
+  // PINTADO
+  // ============================================
+  function pintarEstado(e) {
+    var ok = e.estado === 'operational';
+    estadoPunto(ok, ok ? 'Operacional · ' + e.uptime : 'Con problemas');
+  }
+
+  function pintarTarjetas(m) {
+    var r = m.resumen || {};
+
+    $('kpiPeticiones').textContent = nf(r.peticiones);
+    $('kpiPeriodo').textContent = 'en los últimos ' + rangoActual;
+
+    $('kpiDisponibilidad').textContent = (r.disponibilidad !== undefined ? r.disponibilidad : '—') + '%';
+    $('kpiVentanas').textContent = nf(r.ventanasRegistradas) + ' ventanas de 5 min';
+
+    $('kpi4xx').textContent = nf(r.errores4xx);
+    $('kpi4xxPct').textContent = r.tasaError !== undefined
+      ? r.tasaError + '% del total'
+      : 'peticiones inválidas';
+
+    $('kpi5xx').textContent = nf(r.errores5xx);
+    var totalErr = (r.errores4xx || 0) + (r.errores5xx || 0);
+    $('kpi5xxPct').textContent = totalErr
+      ? Math.round(((r.errores5xx || 0) / totalErr) * 100) + '% de los errores'
+      : 'sin fallos';
+
+    var envivo = r.enVivo || {};
+    $('kpiLatencia').textContent = envivo.latenciaMediaMs !== null && envivo.latenciaMediaMs !== undefined
+      ? envivo.latenciaMediaMs + ' ms'
+      : '—';
+
+    $('kpiMemoria').textContent = envivo.memoriaMB !== undefined
+      ? envivo.memoriaMB + ' MB'
+      : '—';
+  }
+
+  function pintarSerie(m) {
+    var serie = m.serie || [];
+
+    if (serie.length === 0) {
+      marcarCarga('gSerie', 'cSerie', false, true);
+      return;
+    }
+
+    marcarCarga('gSerie', 'cSerie', false, false);
+
+    pintar('gSerie', {
+      type: 'line',
+      data: {
+        labels: serie.map(function (p) {
+          var d = new Date(p.fecha);
+          return isNaN(d) ? p.fecha : d.toLocaleString('es-BO', {
+            day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit'
+          });
+        }),
+        datasets: [{
+          label: 'Peticiones',
+          data: serie.map(function (p) { return p.peticiones; }),
+          borderColor: ROJO,
+          backgroundColor: 'rgba(97,23,23,.08)',
+          fill: true,
+          tension: .35,
+          pointRadius: 2,
+          pointHoverRadius: 5,
+          borderWidth: 2
+        }]
+      },
+      options: opcionesLinea('peticiones')
+    });
+  }
+
+  function pintarErrores(m) {
+    var serie = m.serie || [];
+
+    if (serie.length === 0) {
+      marcarCarga('gErrores', 'cErrores', false, true);
+      return;
+    }
+
+    marcarCarga('gErrores', 'cErrores', false, false);
+
+    pintar('gErrores', {
+      type: 'bar',
+      data: {
+        labels: serie.map(function (p) {
+          var d = new Date(p.fecha);
+          return isNaN(d) ? p.fecha : d.toLocaleString('es-BO', {
+            day: '2-digit', month: '2-digit', hour: '2-digit'
+          });
+        }),
+        datasets: [
+          {
+            label: '4xx (cliente)',
+            data: serie.map(function (p) { return p.errores4xx; }),
+            backgroundColor: AMARILLO
+          },
+          {
+            label: '5xx (servidor)',
+            data: serie.map(function (p) { return p.errores5xx; }),
+            backgroundColor: '#dc2626'
+          }
+        ]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        interaction: { mode: 'index', intersect: false },
+        plugins: {
+          legend: { position: 'bottom', labels: { boxWidth: 12, font: { size: 11 } } }
+        },
+        scales: {
+          x: { stacked: true, grid: { display: false }, ticks: { font: { size: 10 }, maxRotation: 45 } },
+          y: { stacked: true, beginAtZero: true, ticks: { font: { size: 10 } } }
+        }
+      }
+    });
+  }
+
+  function opcionesLinea(etiqueta) {
+    return {
+      responsive: true,
+      maintainAspectRatio: false,
+      interaction: { mode: 'index', intersect: false },
+      plugins: {
+        legend: { display: false },
+        tooltip: {
+          callbacks: {
+            label: function (ctx) { return nf(ctx.parsed.y) + ' ' + etiqueta; }
+          }
+        }
+      },
+      scales: {
+        x: { grid: { display: false }, ticks: { font: { size: 10 }, maxRotation: 45 } },
+        y: { beginAtZero: true, ticks: { font: { size: 10 } } }
+      }
+    };
+  }
+
+  function pintarIPs(c) {
+    var ips = c.ips || [];
+
+    if (ips.length === 0) {
+      marcarCarga('gIPs', 'cIPs', false, true);
+      return;
+    }
+
+    marcarCarga('gIPs', 'cIPs', false, false);
+
+    pintar('gIPs', {
+      type: 'bar',
+      data: {
+        labels: ips.map(function (i) { return i.ip; }),
+        datasets: [{
+          data: ips.map(function (i) { return i.peticiones; }),
+          backgroundColor: ROJO,
+          borderRadius: 6
+        }]
+      },
+      options: {
+        indexAxis: 'y',
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+          legend: { display: false },
+          tooltip: {
+            callbacks: {
+              label: function (ctx) {
+                return nf(ctx.raw) + ' (' + ips[ctx.dataIndex].porcentaje + '%)';
+              }
+            }
+          }
+        },
+        scales: {
+          x: { beginAtZero: true, ticks: { font: { size: 10 } } },
+          y: { ticks: { font: { size: 11 } } }
+        }
+      }
+    });
+  }
+
+  function pintarDominios(c) {
+    var doms = c.dominios || [];
+
+    if (doms.length === 0) {
+      marcarCarga('gDominios', 'cDominios', false, true);
+      return;
+    }
+
+    marcarCarga('gDominios', 'cDominios', false, false);
+
+    var colores = [ROJO, ROJO_CLARO, AZUL, AMARILLO, VERDE, GRIS];
+
+    pintar('gDominios', {
+      type: 'doughnut',
+      data: {
+        labels: doms.map(function (d) { return d.dominio; }),
+        datasets: [{
+          data: doms.map(function (d) { return d.peticiones; }),
+          backgroundColor: doms.map(function (_, i) { return colores[i % colores.length]; }),
+          borderWidth: 2,
+          borderColor: '#fff'
+        }]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+          legend: { position: 'bottom', labels: { boxWidth: 10, font: { size: 10 }, padding: 8 } },
+          tooltip: {
+            callbacks: {
+              label: function (ctx) {
+                return doms[ctx.dataIndex].dominio + ': ' + nf(ctx.raw) +
+                  ' (' + doms[ctx.dataIndex].porcentaje + '%)';
+              }
+            }
+          }
+        }
+      }
+    });
+  }
+
+  function pintarTipos(c) {
+    var tipos = c.tiposArray || [];
+
+    if (tipos.length === 0) {
+      marcarCarga('gTipos', 'cTipos', false, true);
+      return;
+    }
+
+    marcarCarga('gTipos', 'cTipos', false, false);
+
+    var mapa = { Navegador: VERDE, Bot: '#dc2626', 'API/Script': AZUL, Otro: GRIS };
+
+    pintar('gTipos', {
+      type: 'doughnut',
+      data: {
+        labels: tipos.map(function (t) { return t.tipo; }),
+        datasets: [{
+          data: tipos.map(function (t) { return t.cantidad; }),
+          backgroundColor: tipos.map(function (t) { return mapa[t.tipo] || GRIS; }),
+          borderWidth: 2,
+          borderColor: '#fff'
+        }]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+          legend: { position: 'bottom', labels: { boxWidth: 10, font: { size: 11 }, padding: 10 } },
+          tooltip: {
+            callbacks: {
+              label: function (ctx) { return ctx.label + ': ' + nf(ctx.raw); }
+            }
+          }
+        }
+      }
+    });
+  }
+
+  function pintarHoras(c) {
+    var horas = c.porHora || [];
+    var conDatos = horas.filter(function (h) { return h.peticiones > 0; });
+
+    if (conDatos.length === 0) {
+      marcarCarga('gHoras', 'cHoras', false, true);
+      return;
+    }
+
+    marcarCarga('gHoras', 'cHoras', false, false);
+
+    var max = Math.max.apply(null, horas.map(function (h) { return h.peticiones; }));
+
+    pintar('gHoras', {
+      type: 'bar',
+      data: {
+        labels: horas.map(function (h) { return h.hora; }),
+        datasets: [{
+          data: horas.map(function (h) { return h.peticiones; }),
+          backgroundColor: horas.map(function (h) {
+            return h.peticiones === max && max > 0 ? ROJO : 'rgba(97,23,23,.35)';
+          }),
+          borderRadius: 4
+        }]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+          legend: { display: false },
+          tooltip: {
+            callbacks: {
+              label: function (ctx) { return nf(ctx.raw) + ' peticiones'; }
+            }
+          }
+        },
+        scales: {
+          x: { grid: { display: false }, ticks: { font: { size: 9 }, maxRotation: 90, minRotation: 45 } },
+          y: { beginAtZero: true, ticks: { font: { size: 10 } } }
+        }
+      }
+    });
+  }
+
+  function pintarTablaIPs(c) {
+    var tabla = $('tablaIPs');
+    if (!tabla) return;
+
+    var tbody = tabla.querySelector('tbody');
+    var ips = c.ips || [];
+
+    if (ips.length === 0) {
+      tbody.innerHTML = '<tr><td colspan="3" style="text-align:center;color:#71717a;padding:24px">Sin datos todavía</td></tr>';
+      return;
+    }
+
+    tbody.innerHTML = ips.map(function (i) {
+      return '<tr>' +
+        '<td><code>' + i.ip + '</code></td>' +
+        '<td class="num">' + nf(i.peticiones) + '</td>' +
+        '<td class="num" style="width:140px">' +
+          i.porcentaje + '%' +
+          '<div class="barra"><span style="width:' + i.porcentaje + '%"></span></div>' +
+        '</td>' +
+      '</tr>';
+    }).join('');
+  }
+
+  // ============================================
+  // CONTROLES
+  // ============================================
+  $('rangos').addEventListener('click', function (e) {
+    var btn = e.target.closest('button[data-rango]');
+    if (!btn) return;
+
+    rangoActual = btn.getAttribute('data-rango');
+
+    Array.prototype.forEach.call($('rangos').children, function (b) {
+      b.classList.toggle('activo', b === btn);
+    });
+
+    cargar();
+  });
+
+  $('auto').addEventListener('change', function (e) {
+    if (e.target.checked) {
+      iniciarAuto();
+    } else {
+      detenerAuto();
+    }
+  });
+
+  function iniciarAuto() {
+    detenerAuto();
+    intervalo = setInterval(cargar, 60000);
+  }
+
+  function detenerAuto() {
+    if (intervalo) {
+      clearInterval(intervalo);
+      intervalo = null;
+    }
+  }
+
+  // ============================================
+  // ARRANQUE
+  // ============================================
+  cargar();
+  iniciarAuto();
+})();
+</script>
+
+</body>
+</html>

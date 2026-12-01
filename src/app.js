@@ -13,6 +13,7 @@ const xss = require('xss-clean');
 const hpp = require('hpp');
 const { activityMonitor, getResumenActividad } = require('./middleware/activityMonitor');
 const { guardia } = require('./middleware/guardia');
+const { auditoria } = require('./middleware/auditoria');
 
 // Cargar variables de entorno
 dotenv.config();
@@ -181,6 +182,13 @@ app.use(activityMonitor);
 app.use('/api', guardia);
 
 // ============================================
+// AUDITORÍA FORMAL
+// Bitácora con cadena de hashes verificable.
+// Registra autenticaciones, escrituras, errores y accesos admin.
+// ============================================
+app.use('/api', auditoria);
+
+// ============================================
 // 🔥 BODY PARSERS - LÍMITE 350 MB
 // ============================================
 app.use(express.json({
@@ -325,6 +333,10 @@ const tiposDestinatarioRoutes = require('./routes/tiposDestinatario.routes'); //
 const marcoNormativoRoutes = require('./routes/marcoNormativo.routes'); // 🔥 NUEVO
 const plenoCamaralRoutes = require('./routes/plenoCamaral.routes'); // 🔥 NUEVO
 const sistemaRoutes = require('./routes/sistema.routes'); // 🔥 diagnóstico del servidor
+const metricasRoutes = require('./routes/metricas.routes'); // 🔥 métricas históricas
+const publicoRoutes = require('./routes/publico.routes'); // 🔥 métricas públicas (sin login)
+const auditoriaFormalRoutes = require('./routes/auditoriaFormal.routes'); // 🔥 auditoría formal
+const sesionesCalendarioRoutes = require('./routes/sesionesCalendario.routes'); // 🔥 calendario de sesiones
 
 // Rate limiting específico
 app.use('/api/auth/login', authLimiter);
@@ -337,6 +349,11 @@ app.use('/api/content', contentRoutes);
 app.use('/api/legisladores', legisladoresRoutes);
 app.use('/api/tabs', tabsRoutes);
 app.use('/api/icons', iconsRoutes);
+// Calendario de sesiones camarales (público + admin).
+// IMPORTANTE: debe ir ANTES de /api/sesiones, porque ese router tiene
+// rutas con comodín (PUT/DELETE /:position) que capturarían /calendario.
+app.use('/api/sesiones/calendario', sesionesCalendarioRoutes);
+
 app.use('/api/sesiones', sesionesRoutes);
 app.use('/api/comunicados', comunicadosRoutes);
 app.use('/api/avisos', avisosRoutes);
@@ -351,8 +368,20 @@ app.use('/api/tipos-destinatario', tiposDestinatarioRoutes); // 🔥 NUEVO
 app.use('/api/marco-normativo', marcoNormativoRoutes); // 🔥 NUEVO
 app.use('/api/pleno-camaral', plenoCamaralRoutes); // 🔥 NUEVO
 
+// Métricas históricas (solo SUPER_ADMIN): series, rutas, orígenes, anomalías
+// Se registra ANTES que /api/sistema para que /api/sistema/metricas/*
+// no sea capturado por el router general.
+app.use('/api/sistema/metricas', metricasRoutes);
+
+// Auditoría formal (solo SUPER_ADMIN): bitácora verificable + exportación
+app.use('/api/sistema/auditoria', auditoriaFormalRoutes);
+
 // Diagnóstico del sistema (solo SUPER_ADMIN): SSH, actividad, memoria
 app.use('/api/sistema', sistemaRoutes);
+
+// Métricas PÚBLICAS para dashboards externos (sin login).
+// Solo datos agregados: nunca IPs, rutas ni orígenes.
+app.use('/api/publico', publicoRoutes);
 
 // ============================================
 // RUTAS DEL SISTEMA
@@ -399,7 +428,12 @@ app.get('/api/health', async (req, res) => {
   const actividad = getResumenActividad();
 
   // Estado de la conexión a MongoDB (sin bloquear la respuesta)
-  let mongo = { conectado: false, estado: 'desconocido', latenciaMs: null };
+  // Estado de la conexión a MongoDB.
+  //
+  // ⚠️ Solo se expone SI está conectado o no. El nombre de la base, el host
+  // y los detalles del error se omiten a propósito: un endpoint público no
+  // debe revelar la topología interna ni facilitar enumeración de datos.
+  let mongo = { conectado: false, estado: 'desconocido' };
 
   try {
     const mongoose = require('mongoose');
@@ -413,15 +447,8 @@ app.get('/api/health', async (req, res) => {
 
     mongo.conectado = st === 1;
     mongo.estado = mapa[st] || 'desconocido';
-
-    // Latencia aproximada del último ping conocido (si está disponible)
-    if (mongoose.connection.host) {
-      mongo.host = mongoose.connection.host;
-      mongo.database = mongoose.connection.name;
-    }
   } catch (e) {
     mongo.estado = 'error';
-    mongo.detalle = e.message;
   }
 
   // Última conexión SSH (solo la fecha; nunca usuario ni IP)
@@ -616,6 +643,21 @@ const startServer = async () => {
       console.log('═'.repeat(60) + '\n');
 
       // ============================================
+      // AUDITORÍA FORMAL
+      // Inicializa la cadena de hashes leyendo el último registro.
+      // Sin esto, la primera entrada del arranque podría duplicar
+      // una secuencia y romper la cadena.
+      // ============================================
+      try {
+        const { inicializarCadena } = require('./middleware/auditoria');
+        inicializarCadena()
+          .then(() => console.log('📋 [auditoria] Cadena de hashes inicializada'))
+          .catch((e) => console.warn('⚠️  Cadena de auditoría:', e.message));
+      } catch (e) {
+        console.warn('⚠️  No se pudo inicializar la cadena de auditoría:', e.message);
+      }
+
+      // ============================================
       // VIGILANTE SSH
       // Revisa /var/log/auth.log cada N minutos y avisa por
       // Telegram/WhatsApp: intentos fallidos y accesos exitosos.
@@ -629,6 +671,32 @@ const startServer = async () => {
         }
       } else {
         console.log('ℹ️  Vigilante SSH desactivado (SSH_VIGILANCIA_ACTIVA=false)');
+      }
+
+      // ============================================
+      // COLECTOR DE MÉTRICAS
+      // Guarda un snapshot en MongoDB cada 5 minutos para poder
+      // dibujar gráficos históricos y analizar el tráfico.
+      // ============================================
+      if (process.env.METRICAS_ACTIVA !== 'false') {
+        try {
+          const colector = require('./utils/colectorMetricas');
+          colector.iniciar();
+
+          // Guardar la ventana parcial al apagar, para no perder datos
+          const guardarSalida = async (senal) => {
+            console.log(`\n📊 Guardando ventana de métricas antes de cerrar (${senal})...`);
+            await colector.guardarAlSalir();
+            process.exit(0);
+          };
+
+          process.once('SIGINT', () => guardarSalida('SIGINT'));
+          process.once('SIGTERM', () => guardarSalida('SIGTERM'));
+        } catch (e) {
+          console.warn('⚠️  No se pudo iniciar el colector de métricas:', e.message);
+        }
+      } else {
+        console.log('ℹ️  Colector de métricas desactivado (METRICAS_ACTIVA=false)');
       }
     });
 
