@@ -249,7 +249,26 @@ app.use('/senadores', express.static(path.join(__dirname, '..', 'public', 'senad
   }
 }));
 
-// 3. Servir toda la carpeta public (para otros assets)
+// 3. PDFs y previews de las sesiones camarales
+//
+//   /sesiones/pdfs/*.pdf      → documento de la sesión
+//   /sesiones/previews/*.png  → imagen generada del PDF
+//
+// Las imágenes llevan caché larga; los PDFs, media, porque un mismo nombre
+// puede reemplazarse cuando llega el acta final.
+app.use('/sesiones', express.static(path.join(__dirname, '..', 'public', 'sesiones'), {
+  setHeaders: (res, filepath) => {
+    if (filepath.match(/\.(png|jpg|jpeg|webp|gif)$/)) {
+      res.setHeader('Cache-Control', 'public, max-age=31536000');
+    } else if (filepath.match(/\.pdf$/)) {
+      res.setHeader('Cache-Control', 'public, max-age=86400');
+      res.setHeader('Content-Type', 'application/pdf');
+    }
+    res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
+  }
+}));
+
+// 4. Servir toda la carpeta public (para otros assets)
 app.use('/public', express.static(path.join(__dirname, '..', 'public'), {
   setHeaders: (res, filepath) => {
     if (filepath.match(/\.(jpg|jpeg|png|gif|webp|svg)$/)) {
