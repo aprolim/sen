@@ -209,10 +209,10 @@ const normalizarDocumento = (d) => {
 };
 
 // ============================================
-// 🔥 CONSTRUIR FILTROS (CON SOPORTE PARA `peticionario`)
+// 🔥 CONSTRUIR FILTROS (CON SOPORTE PARA `peticionario` Y `proyectista`)
 // ============================================
 const construirFiltros = (tipo, queryParams) => {
-  const { search, gestion, peticionario, creadoDesde, creadoHasta } = queryParams;
+  const { search, gestion, peticionario, proyectista, creadoDesde, creadoHasta } = queryParams;
 
   const filters = { tipo, eliminado: false, activo: true };
 
@@ -261,15 +261,31 @@ const construirFiltros = (tipo, queryParams) => {
     }
   }
 
-  // 🔥 Filtro específico por peticionante
+  // 🔥 Filtro específico por persona.
+  //
+  // El portal muestra una columna "Proyectista" en proyectos de ley,
+  // minutas y homenajes, pero esa columna se alimenta del campo
+  // `peticionario`. Por eso el frontend puede enviar `?proyectista=Nombre`
+  // y aquí se aplica sobre `peticionario`: no hay campo nuevo ni datos
+  // que migrar.
+  //
+  // Se aceptan los dos nombres de parámetro:
+  //   ?proyectista=  → proyectos de ley, minutas, homenajes
+  //   ?peticionario= → P.I.E., P.I.O. y el resto
+  //
   // Se usa $and para no pisar el $or de `search` si ambos vienen.
   // Como `peticionario` es un array de strings, el $regex directo
   // matchea si ALGÚN elemento del array contiene la subcadena.
-  if (peticionario && String(peticionario).trim()) {
-    const terminoPet = String(peticionario).trim();
+  const persona = (proyectista && String(proyectista).trim())
+    ? String(proyectista).trim()
+    : (peticionario && String(peticionario).trim())
+      ? String(peticionario).trim()
+      : null;
+
+  if (persona) {
     filters.$and = filters.$and || [];
     filters.$and.push({
-      peticionario: { $regex: terminoPet, $options: 'i' }
+      peticionario: { $regex: persona, $options: 'i' }
     });
   }
 
@@ -341,8 +357,12 @@ const getDocumentosPublicos = async (req, res) => {
 };
 
 // ============================================
-// 🆕 PÚBLICO - Peticionarios únicos POR TIPO (para datalist)
+// 🆕 PÚBLICO - Proyectistas/peticionarios únicos POR TIPO (para datalist)
 // GET /api/legislativos/:tipo/peticionarios
+// GET /api/legislativos/:tipo/proyectistas   (alias, mismo resultado)
+//
+// Es la misma lista de `peticionario`: el portal la muestra bajo la
+// columna "Proyectista" en proyectos de ley, minutas y homenajes.
 // ============================================
 const getPeticionariosPorTipo = async (req, res) => {
   try {

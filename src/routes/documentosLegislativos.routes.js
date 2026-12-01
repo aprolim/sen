@@ -18,9 +18,14 @@ router.get('/tipos', controller.getTiposDisponibles);
 router.get('/marco-normativo', controller.getMarcoNormativo);
 
 // 🔥 GET /api/legislativos/:tipo/peticionarios
-// Sugerencias de peticionarios únicos POR TIPO (para datalist del frontend).
+// Sugerencias de personas únicas POR TIPO (para el datalist del frontend).
 // Sirve para peticion-informe-escrito, peticion-informe-oral,
-// minuta-comunicacion, homenaje-camaral, etc.
+// minuta-comunicacion, homenaje-camaral, proyectos de ley, etc.
+//
+// En el portal estas sugerencias se muestran como "Proyectista" en
+// proyectos de ley, minutas y homenajes, pero el dato es el mismo campo
+// `peticionario` que ya existe en la base.
+//
 // Debe ir ANTES de '/:tipo' por claridad (aunque no colisiona).
 router.get('/:tipo/peticionarios', controller.getPeticionariosPorTipo);
 
