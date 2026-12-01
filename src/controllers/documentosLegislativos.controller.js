@@ -209,6 +209,63 @@ const normalizarDocumento = (d) => {
 };
 
 // ============================================
+// 🔥 BÚSQUEDA TOLERANTE A TILDES
+//
+// Quien busca un nombre no siempre recuerda si lleva tilde:
+// "Crispin" debe encontrar "Crispín" y "anez" debe encontrar "Añez".
+//
+// Mongo compara texto literal, así que no basta con $options: 'i'.
+// Esta función convierte cada letra en una clase que acepta sus dos
+// formas: "í" se transforma en "[ií]", "ñ" en "[nñ]", etc.
+//
+// El carácter buscado y el almacenado se cruzan en las cuatro
+// combinaciones posibles, que es lo que hace falta para que la
+// búsqueda funcione escribiendo con tilde o sin ella.
+// ============================================
+const EQUIVALENTES_TILDE = {
+  a: 'aáàäâã',
+  e: 'eéèëê',
+  i: 'iíìïî',
+  o: 'oóòöôõ',
+  u: 'uúùüû',
+  n: 'nñ',
+  c: 'cç'
+};
+
+/** Escapa los caracteres especiales de una expresión regular. */
+const escaparRegex = (texto) => String(texto).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+/**
+ * Construye una expresión regular que acepta el texto con o sin tildes.
+ * @param {string} texto Texto buscado
+ * @returns {string} Patrón listo para pasárselo a Mongo
+ */
+const regexToleranteATildes = (texto) => {
+  const limpio = String(texto).normalize('NFC');
+
+  let patron = '';
+
+  for (const caracter of limpio) {
+    // Se normaliza a minúscula sin diacrítico para saber qué letra es
+    const base = caracter
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toLowerCase();
+
+    const grupo = EQUIVALENTES_TILDE[base];
+
+    if (grupo) {
+      // [aáàäâã] — acepta cualquiera de sus formas
+      patron += `[${grupo}]`;
+    } else {
+      patron += escaparRegex(caracter);
+    }
+  }
+
+  return patron;
+};
+
+// ============================================
 // 🔥 CONSTRUIR FILTROS (CON SOPORTE PARA `peticionario` Y `proyectista`)
 // ============================================
 const construirFiltros = (tipo, queryParams) => {
@@ -250,13 +307,17 @@ const construirFiltros = (tipo, queryParams) => {
     if (termino.includes('"')) {
       filters.$text = { $search: termino };
     } else {
+      // También tolerante a tildes: buscar "crispin" en el cuadro general
+      // debe encontrar "Crispín", igual que en el filtro por persona.
+      const patron = regexToleranteATildes(termino);
+
       filters.$or = [
-        { codigo: { $regex: termino, $options: 'i' } },
-        { asunto: { $regex: termino, $options: 'i' } },
-        { peticionario: { $regex: termino, $options: 'i' } },
-        { destinatario: { $regex: termino, $options: 'i' } },
-        { comisionI: { $regex: termino, $options: 'i' } },
-        { comisionII: { $regex: termino, $options: 'i' } }
+        { codigo: { $regex: patron, $options: 'i' } },
+        { asunto: { $regex: patron, $options: 'i' } },
+        { peticionario: { $regex: patron, $options: 'i' } },
+        { destinatario: { $regex: patron, $options: 'i' } },
+        { comisionI: { $regex: patron, $options: 'i' } },
+        { comisionII: { $regex: patron, $options: 'i' } }
       ];
     }
   }
@@ -273,6 +334,12 @@ const construirFiltros = (tipo, queryParams) => {
   //   ?proyectista=  → proyectos de ley, minutas, homenajes
   //   ?peticionario= → P.I.E., P.I.O. y el resto
   //
+  // TOLERANCIA A TILDES
+  //   Quien busca no siempre sabe si un nombre lleva tilde o no
+  //   ("Crispin" vs "Crispín"). Se genera una expresión que acepta la
+  //   letra con o sin su diacrítico, de modo que la búsqueda en Mongo
+  //   también funciona sin escribirla.
+  //
   // Se usa $and para no pisar el $or de `search` si ambos vienen.
   // Como `peticionario` es un array de strings, el $regex directo
   // matchea si ALGÚN elemento del array contiene la subcadena.
@@ -285,7 +352,7 @@ const construirFiltros = (tipo, queryParams) => {
   if (persona) {
     filters.$and = filters.$and || [];
     filters.$and.push({
-      peticionario: { $regex: persona, $options: 'i' }
+      peticionario: { $regex: regexToleranteATildes(persona), $options: 'i' }
     });
   }
 
@@ -363,7 +430,22 @@ const getDocumentosPublicos = async (req, res) => {
 //
 // Es la misma lista de `peticionario`: el portal la muestra bajo la
 // columna "Proyectista" en proyectos de ley, minutas y homenajes.
+//
+// NORMALIZADO DE NOMBRES
+//   Los datos vienen escritos de formas muy distintas:
+//     "Ana María Crispín Choque"
+//     "ANA MARÍA CRISPÍN CHOQUE"
+//     "ana maria crispin choque"
+//   Se unifican a MAYÚSCULAS y se deduplican sin importar mayúsculas ni
+//   tildes, para que el autocompletado no muestre el mismo nombre dos veces.
 // ============================================
+
+/** Quita tildes y diacríticos para comparar. */
+const sinTildes = (texto) =>
+  String(texto)
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '');
+
 const getPeticionariosPorTipo = async (req, res) => {
   try {
     const { tipo } = req.params;
@@ -380,22 +462,59 @@ const getPeticionariosPorTipo = async (req, res) => {
       activo: true
     };
 
-    if (q && String(q).trim()) {
-      match.peticionario = { $regex: String(q).trim(), $options: 'i' };
-    }
+    // La búsqueda por `q` es tolerante a tildes: si escriben "crispin"
+    // también debe traer "Crispín". Mongo no quita tildes, así que se
+    // filtra después en memoria sobre la lista ya deduplicada.
 
     // distinct devuelve los valores únicos del campo (incluye elementos de arrays)
     const lista = await DocumentoLegislativo.distinct('peticionario', match);
 
-    const data = lista
+    // ============================================
+    // 1. Limpiar y normalizar a MAYÚSCULAS
+    // ============================================
+    //
+    // El prefijo se quita en un solo regex ordenado de más largo a más
+    // corto. Si se alterna "Sen\.?" antes de "Senadora", la rama corta
+    // gana y "Senadora Maria" quedaría como "adora Maria".
+    const PREFIJO_SENADOR =
+      /^(Ex\.?\s*Senadora|Ex\.?\s*Senador|Ex\.?\s*Sen\.?|Senadora|Senador|Sen\.)\s+/i;
+
+    const limpios = lista
       .filter(Boolean)
       .map(String)
-      .filter((v) => v.trim().length > 0)
-      // limpia prefijo "Sen." si existiera en registros viejos
-      .map((v) => v.replace(/^Sen\.?\s*/i, '').trim())
-      // dedup por si quedaron duplicados tras limpiar
-      .filter((v, i, arr) => arr.indexOf(v) === i)
-      .sort((a, b) => a.localeCompare(b, 'es'));
+      // limpia prefijo "Sen." / "Senadora" de registros viejos
+      .map((v) => v.replace(PREFIJO_SENADOR, '').trim())
+      .filter((v) => v.length > 0)
+      // colapsa espacios dobles
+      .map((v) => v.replace(/\s+/g, ' '))
+      // uniforma a mayúsculas (es-ES para Ñ y acentos correctos)
+      .map((v) => v.toLocaleUpperCase('es-ES'));
+
+    // ============================================
+    // 2. Deduplicar sin importar mayúsculas ni tildes
+    //    (queda la primera variante que apareció)
+    // ============================================
+    const porClave = new Map();
+
+    for (const nombre of limpios) {
+      // clave = sin tildes y en minúsculas: "ana maria crispin choque"
+      const clave = sinTildes(nombre).toLowerCase();
+      if (!porClave.has(clave)) {
+        porClave.set(clave, nombre);
+      }
+    }
+
+    let data = [...porClave.values()];
+
+    // ============================================
+    // 3. Filtro opcional por texto (tolerante a tildes)
+    // ============================================
+    if (q && String(q).trim()) {
+      const buscado = sinTildes(String(q).trim()).toLowerCase();
+      data = data.filter((n) => sinTildes(n).toLowerCase().includes(buscado));
+    }
+
+    data.sort((a, b) => a.localeCompare(b, 'es'));
 
     console.log(`📋 [getPeticionariosPorTipo] ${tipo}: ${data.length} únicos`);
 
@@ -531,13 +650,16 @@ const getDocumentosAdmin = async (req, res) => {
       if (termino.includes('"')) {
         filters.$text = { $search: termino };
       } else {
+        // Misma tolerancia a tildes que el buscador público
+        const patron = regexToleranteATildes(termino);
+
         filters.$or = [
-          { codigo: { $regex: termino, $options: 'i' } },
-          { asunto: { $regex: termino, $options: 'i' } },
-          { peticionario: { $regex: termino, $options: 'i' } },
-          { destinatario: { $regex: termino, $options: 'i' } },
-          { comisionI: { $regex: termino, $options: 'i' } },
-          { comisionII: { $regex: termino, $options: 'i' } }
+          { codigo: { $regex: patron, $options: 'i' } },
+          { asunto: { $regex: patron, $options: 'i' } },
+          { peticionario: { $regex: patron, $options: 'i' } },
+          { destinatario: { $regex: patron, $options: 'i' } },
+          { comisionI: { $regex: patron, $options: 'i' } },
+          { comisionII: { $regex: patron, $options: 'i' } }
         ];
       }
     }
