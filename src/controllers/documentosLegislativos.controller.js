@@ -470,7 +470,7 @@ const getPeticionariosPorTipo = async (req, res) => {
     const lista = await DocumentoLegislativo.distinct('peticionario', match);
 
     // ============================================
-    // 1. Limpiar y normalizar a MAYÚSCULAS
+    // 1. Limpiar, SEPARAR nombres pegados y normalizar a MAYÚSCULAS
     // ============================================
     //
     // El prefijo se quita en un solo regex ordenado de más largo a más
@@ -479,16 +479,48 @@ const getPeticionariosPorTipo = async (req, res) => {
     const PREFIJO_SENADOR =
       /^(Ex\.?\s*Senadora|Ex\.?\s*Senador|Ex\.?\s*Sen\.?|Senadora|Senador|Sen\.)\s+/i;
 
-    const limpios = lista
-      .filter(Boolean)
-      .map(String)
-      // limpia prefijo "Sen." / "Senadora" de registros viejos
-      .map((v) => v.replace(PREFIJO_SENADOR, '').trim())
-      .filter((v) => v.length > 0)
-      // colapsa espacios dobles
-      .map((v) => v.replace(/\s+/g, ' '))
-      // uniforma a mayúsculas (es-ES para Ñ y acentos correctos)
-      .map((v) => v.toLocaleUpperCase('es-ES'));
+    const limpios = [];
+
+    for (const valorCrudo of lista) {
+      if (!valorCrudo) continue;
+
+      // --------------------------------------------------
+      // Algunos registros guardan VARIOS nombres en un solo
+      // string, sin comas:
+      //
+      //   "CANANDO PAREJA SAUCEDO SEN. ROSA TATIANA CARRASCO AÑEZ
+      //    SEN. MARÍA ANTONIETA ALCÓN SÁNCHEZ ..."
+      //
+      // Sin esto, el autocompletado ofrece ese texto completo como
+      // si fuera el nombre de una persona.
+      //
+      // Se corta antes de cada "SEN.", "SENADOR", "SENADORA",
+      // "EX. SEN." que vaya seguido de un nombre propio.
+      // --------------------------------------------------
+      const PREFIJOS = 'Ex\\.?\\s*Senadora|Ex\\.?\\s*Senador|Ex\\.?\\s*Sen\\.?|Senadora|Senador|Sen\\.';
+
+      const partes = String(valorCrudo)
+        // separa antes de cada prefijo seguido de letra mayúscula
+        .replace(new RegExp(`(${PREFIJOS})(?=\\s+[A-ZÁÉÍÓÚÑÜ])`, 'gi'), '|$1')
+        // también parte por comas y punto y coma
+        .split(/[|,;]/);
+
+      for (const parte of partes) {
+        const nombre = parte
+          .replace(PREFIJO_SENADOR, '')
+          .replace(/\s+/g, ' ')
+          .trim()
+          .toLocaleUpperCase('es-ES');
+
+        // Descarta vacíos, siglas sueltas y fragmentos que no son un nombre
+        if (nombre.length < 3) continue;
+        if (/^\d+$/.test(nombre)) continue;
+        // "SEN.", "SENADOR", "EX. SEN." sin nombre detrás
+        if (/^(SEN\.?|SENADOR|SENADORA|EX\.?\s*SEN\.?)$/i.test(nombre.trim())) continue;
+
+        limpios.push(nombre);
+      }
+    }
 
     // ============================================
     // 2. Deduplicar sin importar mayúsculas ni tildes
