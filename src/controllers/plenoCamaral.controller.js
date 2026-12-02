@@ -745,10 +745,37 @@ const getConteosPorSenador = async (req, res) => {
   try {
     const { slug } = req.params;
 
-    // 1. Localizar al senador (titular o suplente)
-    const senador = await Senador.findOne({ slug })
+    // ============================================
+    // 1. Localizar al senador
+    //
+    // Hay que buscar en DOS sitios, porque el modelo guarda a los
+    // suplentes EMBEBIDOS en el documento del titular:
+    //
+    //   { name: "Kathia Quiroga...",  slug: "kathia-...",           ← titular
+    //     suplente: "Leonardo Roca Eguez",                          ← suplente
+    //     slugSuplente: "leonardo-roca-eguez" }
+    //
+    // Por eso no basta con findOne({ slug }): un suplente nunca se
+    // encontraría.
+    // ============================================
+    let senador = await Senador.findOne({ slug })
       .select('name slug tipo')
       .lean();
+
+    // ¿Es el slug de un suplente embebido?
+    if (!senador) {
+      const titular = await Senador.findOne({ slugSuplente: slug })
+        .select('suplente slugSuplente')
+        .lean();
+
+      if (titular) {
+        senador = {
+          name: titular.suplente,
+          slug: titular.slugSuplente,
+          tipo: 'suplente'
+        };
+      }
+    }
 
     if (!senador) {
       return res.status(404).json({
