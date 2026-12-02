@@ -76,6 +76,16 @@ const handleUpload = (req, res, next) => {
 router.get('/publico', controller.getPlenoPublico);
 
 // ============================================
+// 🆕 PÚBLICO - Conteos de trabajo legislativo de un senador
+// GET /api/pleno-camaral/conteos/:slug
+//
+// Devuelve cuántos documentos de cada tipo tienen a ese senador como
+// peticionario/proyectista. Lo usa el bloque de estadísticas del perfil.
+// Va ANTES de router.use(authenticate).
+// ============================================
+router.get('/conteos/:slug', controller.getConteosPorSenador);
+
+// ============================================
 // 🔒 TODAS LAS DEMÁS RUTAS REQUIEREN AUTENTICACIÓN
 // ============================================
 router.use(authenticate);

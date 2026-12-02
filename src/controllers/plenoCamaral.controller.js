@@ -11,6 +11,7 @@ const path = require('path');
 const fs = require('fs');
 const Senador = require('../models/Senador');
 const DirectivaCamaral = require('../models/DirectivaCamaral');
+const DocumentoLegislativo = require('../models/DocumentoLegislativo');
 
 // ============================================
 // CONFIGURACIÓN DE ALMACENAMIENTO
@@ -681,6 +682,149 @@ const getPlenoPublico = async (req, res) => {
   }
 };
 
+// ============================================
+// CONTEOS DE TRABAJO LEGISLATIVO POR SENADOR
+// GET /api/pleno-camaral/conteos/:slug
+//
+// Devuelve, para el senador indicado, cuántos documentos de cada tipo
+// existen en los que aparece como peticionario/proyectista.
+//
+// Sirve para el bloque de estadísticas de su perfil:
+//   Legislación    → Proyectos Aprobados y En Tratamiento
+//   Fiscalización  → Peticiones de Informe Escrito y Oral
+//   Gestión        → Minutas de Comunicación y Homenajes Camarales
+//
+// La coincidencia es tolerante a tildes y mayúsculas, porque en la base
+// los nombres están en MAYÚSCULAS ("ANA MARÍA CRISPÍN CHOQUE") y en el
+// perfil en Capitalizado ("Ana María Crispín Choque").
+// ============================================
+
+const EQUIVALENTES_TILDE_CONTEOS = {
+  a: 'aáàäâã', e: 'eéèëê', i: 'iíìïî', o: 'oóòöôõ',
+  u: 'uúùüû', n: 'nñ', c: 'cç'
+};
+
+/** Escapa los caracteres especiales de una expresión regular. */
+const escaparRegexConteos = (texto) =>
+  String(texto).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+/** Construye un patrón que acepta el texto escrito con o sin tildes. */
+const regexToleranteATildesConteos = (texto) => {
+  let patron = '';
+
+  for (const caracter of String(texto).normalize('NFC')) {
+    const base = caracter
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toLowerCase();
+
+    const grupo = EQUIVALENTES_TILDE_CONTEOS[base];
+    patron += grupo ? `[${grupo}]` : escaparRegexConteos(caracter);
+  }
+
+  return patron;
+};
+
+/** Tipos de documento que se cuentan, agrupados por categoría. */
+const TIPOS_CONTEO = {
+  legislacion: {
+    aprobados: 'proyecto-ley-aprobados',
+    tratamiento: 'proyecto-ley-tratamiento-senado'
+  },
+  fiscalizacion: {
+    informeEscrito: 'peticion-informe-escrito',
+    informeOral: 'peticion-informe-oral'
+  },
+  gestion: {
+    minutas: 'minuta-comunicacion',
+    homenajes: 'homenaje-camaral'
+  }
+};
+
+const getConteosPorSenador = async (req, res) => {
+  try {
+    const { slug } = req.params;
+
+    // 1. Localizar al senador (titular o suplente)
+    const senador = await Senador.findOne({ slug })
+      .select('name slug tipo')
+      .lean();
+
+    if (!senador) {
+      return res.status(404).json({
+        success: false,
+        message: 'Senador no encontrado'
+      });
+    }
+
+    const nombre = String(senador.name || '').trim();
+
+    if (!nombre) {
+      return res.json({
+        success: true,
+        slug,
+        nombre: '',
+        legislacion: {},
+        fiscalizacion: {},
+        gestion: {},
+        total: 0
+      });
+    }
+
+    // 2. Patrón de búsqueda tolerante a tildes y mayúsculas
+    const patron = regexToleranteATildesConteos(nombre);
+
+    const filtroBase = {
+      eliminado: false,
+      activo: true,
+      peticionario: { $regex: patron, $options: 'i' }
+    };
+
+    // 3. Contar en paralelo todos los tipos
+    const tareas = [];
+
+    for (const [categoria, tipos] of Object.entries(TIPOS_CONTEO)) {
+      for (const [clave, tipo] of Object.entries(tipos)) {
+        tareas.push(
+          DocumentoLegislativo
+            .countDocuments({ ...filtroBase, tipo })
+            .then((n) => ({ categoria, clave, n }))
+        );
+      }
+    }
+
+    const resultados = await Promise.all(tareas);
+
+    // 4. Armar la respuesta agrupada
+    const respuesta = {
+      success: true,
+      slug: senador.slug,
+      nombre,
+      tipo: senador.tipo,
+      legislacion: {},
+      fiscalizacion: {},
+      gestion: {}
+    };
+
+    let total = 0;
+
+    for (const r of resultados) {
+      respuesta[r.categoria][r.clave] = r.n;
+      total += r.n;
+    }
+
+    respuesta.total = total;
+
+    res.json(respuesta);
+  } catch (error) {
+    console.error('❌ [plenoCamaral.getConteosPorSenador]', error);
+    res.status(500).json({
+      success: false,
+      message: 'Error al obtener los conteos del senador'
+    });
+  }
+};
+
 module.exports = {
   getSenadores,
   getSenadorById,
@@ -688,5 +832,6 @@ module.exports = {
   uploadFoto,
   eliminarFoto,
   getResumen,
-  getPlenoPublico
+  getPlenoPublico,
+  getConteosPorSenador
 };
