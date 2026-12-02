@@ -351,8 +351,47 @@ const construirFiltros = (tipo, queryParams) => {
 
   if (persona) {
     filters.$and = filters.$and || [];
+
+    // Se generan varias variantes del nombre y se acepta cualquiera de
+    // ellas. Motivo: en la base el nombre puede estar escrito de forma
+    // ligeramente distinta al del perfil del senador:
+    //
+    //   Senador   : "Kathia Lizbeth Quiroga Fernández"   (Lizbeth)
+    //   Documento : "KATHIA LISBETH QUIROGA FERNÁNDEZ"   (Lisbeth)
+    //
+    // Con el nombre completo no coincidiría. Las variantes son:
+    //   1. Nombre completo
+    //   2. Nombre de pila + primer apellido
+    //   3. Los dos apellidos
+    //
+    // Es el mismo criterio que usa el endpoint de conteos del perfil, para
+    // que el número que se muestra y lo que aparece al filtrar coincidan.
+    const palabrasPersona = String(persona).normalize('NFC').split(/\s+/).filter(Boolean);
+
+    const variantesPersona = [regexToleranteATildes(persona)];
+
+    if (palabrasPersona.length >= 2) {
+      const primerNombre = palabrasPersona[0];
+      const apellido1 = palabrasPersona[palabrasPersona.length - 2];
+      const apellido2 = palabrasPersona[palabrasPersona.length - 1];
+
+      variantesPersona.push(
+        regexToleranteATildes(primerNombre) + '.*' + regexToleranteATildes(apellido1)
+      );
+
+      if (apellido1 !== apellido2) {
+        variantesPersona.push(
+          regexToleranteATildes(apellido1) + '.*' + regexToleranteATildes(apellido2)
+        );
+      }
+    }
+
+    const patronesPersona = [...new Set(variantesPersona)];
+
     filters.$and.push({
-      peticionario: { $regex: regexToleranteATildes(persona), $options: 'i' }
+      $or: patronesPersona.map((p) => ({
+        peticionario: { $regex: p, $options: 'i' }
+      }))
     });
   }
 

@@ -757,6 +757,24 @@ const getConteosPorSenador = async (req, res) => {
       });
     }
 
+    // ============================================
+    // 2. Construir el patrón de búsqueda
+    //
+    // Buscar por el nombre completo es frágil: basta una letra distinta
+    // para no encontrar nada. Caso real:
+    //
+    //   Senador   : "Kathia Lizbeth Quiroga Fernández"   (Lizbeth)
+    //   Documento : "KATHIA LISBETH QUIROGA FERNÁNDEZ"   (Lisbeth)
+    //
+    // Por eso se busca con VARIAS estrategias y se cuentan los documentos
+    // que coincidan con CUALQUIERA de ellas ($or):
+    //
+    //   1. Nombre completo exacto
+    //   2. Nombre de pila + primer apellido   ("kathia.*quiroga")
+    //   3. Primer apellido + segundo apellido ("quiroga.*fernandez")
+    //
+    // Las tres son tolerantes a tildes y mayúsculas.
+    // ============================================
     const nombre = String(senador.name || '').trim();
 
     if (!nombre) {
@@ -771,13 +789,46 @@ const getConteosPorSenador = async (req, res) => {
       });
     }
 
-    // 2. Patrón de búsqueda tolerante a tildes y mayúsculas
-    const patron = regexToleranteATildesConteos(nombre);
+    const palabras = nombre
+      .normalize('NFC')
+      .split(/\s+/)
+      .filter(Boolean);
+
+    const variantes = [];
+
+    // 1. Nombre completo
+    variantes.push(regexToleranteATildesConteos(nombre));
+
+    if (palabras.length >= 2) {
+      // Se asume que las dos últimas palabras son los apellidos
+      const primerNombre = palabras[0];
+      const apellido1 = palabras[palabras.length - 2];
+      const apellido2 = palabras[palabras.length - 1];
+
+      // 2. Nombre de pila + primer apellido   ("kathia.*quiroga")
+      variantes.push(
+        regexToleranteATildesConteos(primerNombre) + '.*' + regexToleranteATildesConteos(apellido1)
+      );
+
+      // 3. Los dos apellidos juntos           ("quiroga.*fernandez")
+      //    Solo si son distintos: en nombres con un único apellido
+      //    repetido generaría un patrón redundante.
+      if (apellido1 !== apellido2) {
+        variantes.push(
+          regexToleranteATildesConteos(apellido1) + '.*' + regexToleranteATildesConteos(apellido2)
+        );
+      }
+    }
+
+    // Sin duplicados
+    const patrones = [...new Set(variantes)];
 
     const filtroBase = {
       eliminado: false,
       activo: true,
-      peticionario: { $regex: patron, $options: 'i' }
+      $or: patrones.map((p) => ({
+        peticionario: { $regex: p, $options: 'i' }
+      }))
     };
 
     // 3. Contar en paralelo todos los tipos
