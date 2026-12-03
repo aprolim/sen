@@ -51,8 +51,10 @@ const allowedOrigins = [
   'http://10.0.0.21:3003',
   'http://demopanel.senado.gob.bo',
   'http://senado.gob.bo',
+  'http://www.senado.gob.bo',
   'http://demoback.senado.gob.bo',
   'https://senado.gob.bo',
+  'https://www.senado.gob.bo',
   'https://demopanel.senado.gob.bo',
   'https://demoback.senado.gob.bo',
 ];
