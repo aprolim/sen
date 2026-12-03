@@ -161,6 +161,8 @@ const CAMPOS_EDITABLES = [
   'partyColor',
   'department',
   'cargo',
+  // 'M' | 'F' | null → define "Senador por" / "Senadora por" en el portal
+  'sexo',
   'comision',
   'comite',
   'estado',
@@ -189,6 +191,8 @@ const CAMPOS_EDITABLES_SUPLENTE = [
   'slugSuplente',
   'comiteSuplente',
   'cargoSuplente',
+  // 'M' | 'F' | null → "Senador Suplente" / "Senadora Suplente"
+  'sexoSuplente',
   // Información personal
   'fechaNacimientoSuplente',
   'nacidoEnSuplente',
@@ -359,15 +363,72 @@ const uploadFoto = async (req, res) => {
     // ⚠️ El sufijo (timestamp) es imprescindible: si se guardara siempre con el
     // mismo nombre, la URL no cambiaría y el navegador seguiría mostrando la
     // foto antigua desde la caché, tanto en el CMS como en el sitio público.
+    // ============================================
+    // Optimizar la imagen antes de guardarla
+    //
+    // Las fotos de cámara llegan a 20 MB y con 4000px de ancho, pero en el
+    // sitio se muestran como máximo a ~10vw. Guardarlas tal cual desperdicia
+    // disco y hace que la página cargue lenta para los visitantes.
+    //
+    // Se redimensiona a 800x800 máximo y se comprime a WebP (mejor relación
+    // calidad/peso que PNG o JPG). Si sharp falla, se guarda el original
+    // para no bloquear la subida.
+    // ============================================
+    const TAMANO_MAXIMO = 800;
+    const ANCHO_MAXIMO = (process.env.FOTO_MAX_PX && Number(process.env.FOTO_MAX_PX)) || TAMANO_MAXIMO;
+
+    let archivoAGuardar = archivoTemporal;
+    let extensionFinal = (path.extname(req.file.originalname) || '.png').toLowerCase();
+    let optimizada = false;
+
+    try {
+      const sharp = require('sharp');
+
+      const rutaOptimizada = path.join(
+        path.dirname(archivoTemporal),
+        `opt-${Date.now()}-${Math.round(Math.random() * 1e9)}.webp`
+      );
+
+      await sharp(archivoTemporal)
+        .rotate() // respeta la orientación EXIF de las fotos de móvil
+        .resize({
+          width: ANCHO_MAXIMO,
+          height: ANCHO_MAXIMO,
+          fit: 'inside',
+          withoutEnlargement: true
+        })
+        .webp({ quality: 88 })
+        .toFile(rutaOptimizada);
+
+      const pesoOriginal = fs.statSync(archivoTemporal).size;
+      const pesoOptimizado = fs.statSync(rutaOptimizada).size;
+
+      archivoAGuardar = rutaOptimizada;
+      extensionFinal = '.webp';
+      optimizada = true;
+
+      console.log(
+        `🖼️  [uploadFoto] Optimizada: ${(pesoOriginal / 1024 / 1024).toFixed(2)} MB → ` +
+        `${(pesoOptimizado / 1024).toFixed(0)} KB`
+      );
+    } catch (e) {
+      console.warn('⚠️  [uploadFoto] No se pudo optimizar, se guarda el original:', e.message);
+    }
+
     const nombreBase = destino === 'suplente'
       ? slugArchivo(senador.suplente || `${senador.name} SUPLENTE`)
       : slugArchivo(senador.name);
-    const ext = (path.extname(req.file.originalname) || '.png').toLowerCase();
+    const ext = extensionFinal;
     const sufijo = Date.now();
     const nombreArchivo = `${nombreBase}-${sufijo}${ext}`;
     const destinoAbsoluto = path.join(carpeta, nombreArchivo);
 
-    fs.renameSync(archivoTemporal, destinoAbsoluto);
+    fs.renameSync(archivoAGuardar, destinoAbsoluto);
+
+    // Si se optimizó, el temporal original ya no hace falta
+    if (optimizada && archivoTemporal !== archivoAGuardar && fs.existsSync(archivoTemporal)) {
+      try { fs.unlinkSync(archivoTemporal); } catch { /* ignorar */ }
+    }
 
     // Ruta pública: /senadores/titulares/g1/NOMBRE-1723456789012.png
     const rutaRelativa = `/${path
@@ -561,6 +622,7 @@ const getPlenoPublico = async (req, res) => {
         seatNumber: s.seatNumber,
         name: s.name,
         slug: s.slug,
+        sexo: s.sexo || null,
         party: s.party,
         partyShort: s.partyShort,
         partyColor: s.partyColor,
@@ -602,6 +664,7 @@ const getPlenoPublico = async (req, res) => {
           tipo: 'suplente',
           seatNumber: s.seatNumber,
           name: nombreSuplente,
+          sexo: s.sexoSuplente || null,
           slug:
             s.slugSuplente ||
             nombreSuplente

@@ -36,7 +36,9 @@ const uploadTemp = multer({
     }
   }),
   fileFilter: imageFilter,
-  limits: { fileSize: 10 * 1024 * 1024 } // 10 MB para una foto
+  // 20 MB: las fotos de cámara superan los 10 MB con frecuencia.
+  // El controlador después la optimiza antes de guardarla en public/.
+  limits: { fileSize: 20 * 1024 * 1024 }
 });
 
 // Envuelve multer para devolver JSON ante errores
@@ -48,7 +50,7 @@ const handleUpload = (req, res, next) => {
       if (err.code === 'LIMIT_FILE_SIZE') {
         return res.status(413).json({
           success: false,
-          message: 'La imagen excede el máximo de 10 MB'
+          message: 'La imagen excede el máximo de 20 MB'
         });
       }
       return res.status(400).json({

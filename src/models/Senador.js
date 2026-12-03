@@ -30,6 +30,21 @@ const senadorSchema = new mongoose.Schema({
     enum: ['titular', 'suplente'],
     default: 'titular'
   },
+  /**
+   * Sexo del senador, para escribir "Senador por X" o "Senadora por X".
+   *
+   * No se puede deducir del cargo: 13 senadoras tienen cargos escritos en
+   * masculino ("Senador Suplente", "PRESIDENTE DE COMISIÓN"), así que el
+   * dato se guarda de forma explícita y se edita desde el CMS.
+   *
+   * Valores: 'M' (masculino) | 'F' (femenino) | null (sin definir)
+   * Cuando es null, el portal usa "Senador/a" de forma neutra.
+   */
+  sexo: {
+    type: String,
+    enum: ['M', 'F', null],
+    default: null
+  },
   titular: {
     type: String,
     trim: true
@@ -131,6 +146,15 @@ const senadorSchema = new mongoose.Schema({
   slugSuplente: {
     type: String,
     trim: true
+  },
+  /**
+   * Sexo del suplente, con el mismo criterio que `sexo` del titular.
+   * Permite escribir "Senadora por X" en el perfil del suplente.
+   */
+  sexoSuplente: {
+    type: String,
+    enum: ['M', 'F', null],
+    default: null
   },
   fotoSuplente: {
     type: String,
