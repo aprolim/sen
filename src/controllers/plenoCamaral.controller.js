@@ -12,6 +12,8 @@ const fs = require('fs');
 const Senador = require('../models/Senador');
 const DirectivaCamaral = require('../models/DirectivaCamaral');
 const DocumentoLegislativo = require('../models/DocumentoLegislativo');
+// Escapado de regex: evita ReDoS y SyntaxError con entradas como "(a+)+" o "["
+const { regexSeguroLimitado } = require('../utils/regexSeguro');
 
 // ============================================
 // CONFIGURACIÓN DE ALMACENAMIENTO
@@ -76,14 +78,18 @@ const getSenadores = async (req, res) => {
     if (estado) filtros.estado = estado;
 
     if (q && typeof q === 'string' && q.trim()) {
-      const rx = new RegExp(q.trim(), 'i');
-      filtros.$or = [
-        { name: rx },
-        { party: rx },
-        { partyShort: rx },
-        { department: rx },
-        { suplente: rx }
-      ];
+      // ⚠️ Se escapa el texto: sin esto, ?q=(a+)+$ cuelga Node (ReDoS)
+      //    y ?q=[ lanza SyntaxError.
+      const rx = regexSeguroLimitado(q, 100);
+      if (rx) {
+        filtros.$or = [
+          { name: rx },
+          { party: rx },
+          { partyShort: rx },
+          { department: rx },
+          { suplente: rx }
+        ];
+      }
     }
 
     let senadores = await Senador.find(filtros)

@@ -2,6 +2,8 @@
 const path = require('path');
 const fs = require('fs');
 const MarcoNormativo = require('../models/MarcoNormativo');
+// Escapado de regex: evita ReDoS y SyntaxError con entradas como "(a+)+" o "["
+const { regexSeguroLimitado } = require('../utils/regexSeguro');
 
 // ============================================
 // HELPERS
@@ -190,8 +192,10 @@ const getMarcoNormativoAdmin = async (req, res) => {
     }
 
     if (req.query.q && typeof req.query.q === 'string' && req.query.q.trim()) {
-      const rx = new RegExp(req.query.q.trim(), 'i');
-      filters.$or = [{ nombre: rx }, { codigo: rx }, { descripcion: rx }];
+      // ⚠️ El texto se escapa: sin esto, ?q=(a+)+$ cuelga Node (ReDoS)
+      //    y ?q=[ lanza SyntaxError.
+      const rx = regexSeguroLimitado(req.query.q, 100);
+      if (rx) filters.$or = [{ nombre: rx }, { codigo: rx }, { descripcion: rx }];
     }
 
     const [total, docs] = await Promise.all([

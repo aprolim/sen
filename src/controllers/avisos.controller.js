@@ -1,6 +1,8 @@
 // src/controllers/avisos.controller.js
 const Aviso = require('../models/Aviso');
 const Comunicado = require('../models/Comunicado');
+// Escapado de regex: evita ReDoS y SyntaxError con entradas como "(a+)+" o "["
+const { regexSeguroLimitado } = require('../utils/regexSeguro');
 
 // ============================================
 // 📡 PÚBLICO - Obtener todos los avisos activos
@@ -20,11 +22,16 @@ const getAvisos = async (req, res) => {
     }
 
     if (search) {
-      filters.$or = [
-        { titulo: { $regex: search, $options: 'i' } },
-        { descripcion: { $regex: search, $options: 'i' } },
-        { tags: { $in: [new RegExp(search, 'i')] } }
-      ];
+      // ⚠️ Se escapa: `search` llega del query string. Sin escapar,
+      //    ?search=(a+)+$ cuelga Node (ReDoS) y ?search=[ lanza SyntaxError.
+      const rx = regexSeguroLimitado(search, 100);
+      if (rx) {
+        filters.$or = [
+          { titulo: rx },
+          { descripcion: rx },
+          { tags: { $in: [rx] } }
+        ];
+      }
     }
 
     const skip = (page - 1) * limit;

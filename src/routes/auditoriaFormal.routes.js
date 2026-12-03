@@ -20,6 +20,8 @@ const router = express.Router();
 const { authenticate, authorize } = require('../middleware/auth');
 const RegistroAcceso = require('../models/RegistroAcceso');
 const { verificarIntegridad, estado } = require('../middleware/auditoria');
+// Escapado de regex: evita ReDoS y SyntaxError con entradas como "(a+)+" o "["
+const { regexSeguroLimitado } = require('../utils/regexSeguro');
 
 router.use(authenticate);
 router.use(authorize('SUPER_ADMIN'));
@@ -58,9 +60,33 @@ const construirFiltro = (q) => {
   if (q.categoria) filtro.categoria = q.categoria;
   if (q.resultado) filtro.resultado = q.resultado;
   if (q.metodo) filtro.metodo = q.metodo.toUpperCase();
-  if (q.usuario) filtro.usuarioEmail = new RegExp(q.usuario, 'i');
-  if (q.ip) filtro.ipCompleta = new RegExp(q.ip.replace(/\*/g, '.*'));
-  if (q.ruta) filtro.ruta = new RegExp(q.ruta, 'i');
+  // ⚠️ Estos tres vienen del query string: se escapan para evitar ReDoS.
+  //    En `ip` se permite el comodín '*' que el usuario usa para buscar
+  //    rangos ("192.168.*"); tras escapar, solo ese '*' se conserva.
+  if (q.usuario) {
+    const rx = regexSeguroLimitado(q.usuario, 100);
+    if (rx) filtro.usuarioEmail = rx;
+  }
+  if (q.ip) {
+    // Se escapan todos los metacaracteres y después se recupera el comodín
+    // '*', que el auditor usa para buscar rangos ("192.168.*").
+    const patron = String(q.ip)
+      .trim()
+      .replace(/[.+?^${}()|[\]\\]/g, '\\$&')
+      .replace(/\*/g, '.*');
+
+    if (patron) {
+      try {
+        filtro.ipCompleta = new RegExp(patron, 'i');
+      } catch {
+        /* patrón inválido: se ignora el filtro en lugar de romper */
+      }
+    }
+  }
+  if (q.ruta) {
+    const rx = regexSeguroLimitado(q.ruta, 200);
+    if (rx) filtro.ruta = rx;
+  }
   if (q.status) filtro.statusCode = Number(q.status);
   if (q.esBot !== undefined) filtro.esBot = q.esBot === 'true';
   if (q.autenticado !== undefined) filtro.autenticado = q.autenticado === 'true';
